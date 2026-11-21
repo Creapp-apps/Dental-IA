@@ -7,6 +7,7 @@ import { ToothSVG } from './ToothSVG'
 import { ReservarForm } from './ReservarForm'
 import { TopSheet, TopSheetTrigger, TopSheetContent, TopSheetHeader, TopSheetTitle, TopSheetDescription } from '@/components/ui/top-sheet'
 import type { Tenant, Profesional, TipoTratamiento } from '@/types'
+import { pushEvento } from '@/lib/marketing/eventos'
 
 interface Props {
     tenant: Tenant
@@ -147,6 +148,7 @@ export function LandingHero({ tenant, profesionales, tratamientos }: Props) {
                         {tenant.telefono && (
                             <a
                                 href={`tel:${tenant.telefono}`}
+                                onClick={() => pushEvento('click_telefono', { ubicacion: 'hero' })}
                                 className="flex items-center gap-1.5 rounded-full bg-gray-100 px-3 py-1.5 text-xs text-gray-500 hover:bg-gray-200 transition-colors"
                             >
                                 <Phone className="h-3 w-3" />

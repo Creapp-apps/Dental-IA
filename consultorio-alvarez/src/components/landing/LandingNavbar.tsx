@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Phone, Menu, X, Stethoscope } from 'lucide-react'
 import type { Tenant } from '@/types'
+import { pushEvento } from '@/lib/marketing/eventos'
 
 interface Props { tenant: Tenant }
 
@@ -78,6 +79,7 @@ export function LandingNavbar({ tenant }: Props) {
                     {tenant.telefono && (
                         <a
                             href={`tel:${tenant.telefono}`}
+                            onClick={() => pushEvento('click_telefono', { ubicacion: 'navbar' })}
                             className="flex items-center gap-1.5 text-sm text-gray-500 hover:text-gray-800 transition-colors"
                         >
                             <Phone className="h-3.5 w-3.5" />

@@ -6,6 +6,7 @@ import { Check, ChevronRight, ChevronLeft, Calendar, CalendarDays, User, Stethos
 import { cn } from '@/lib/utils'
 import { crearReservaPublica } from '@/lib/actions/reservas'
 import { glassAlert } from '@/components/ui/glass-alert'
+import { pushEvento } from '@/lib/marketing/eventos'
 
 interface Props {
     tenant: Tenant
@@ -422,6 +423,7 @@ function PasoExito({ tenant }: { tenant: Tenant }) {
                     También podés comunicarte al{' '}
                     <a
                         href={`tel:${tenant.telefono}`}
+                        onClick={() => pushEvento('click_telefono', { ubicacion: 'reserva_exito' })}
                         className="font-medium underline underline-offset-2"
                         style={{ color: tenant.color_primario }}
                     >
@@ -497,6 +499,7 @@ export function ReservarForm({ tenant, profesionales, tratamientos }: Props) {
             if (result?.error) {
                 glassAlert.error({ title: 'Error', description: result.error })
             } else {
+                pushEvento('reserva_enviada', { tenant: tenant.slug })
                 setEnviado(true)
             }
         } catch (error) {

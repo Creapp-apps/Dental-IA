@@ -35,6 +35,7 @@ import {
     X,
 } from 'lucide-react'
 import { glassAlert } from '@/components/ui/glass-alert'
+import { pushEvento } from '@/lib/marketing/eventos'
 
 // ── Types ─────────────────────────────────────────────────────────
 
@@ -1108,7 +1109,7 @@ function StepSuccess({ slug }: { slug?: string }) {
             {(!slug || slug === 'alvarez') && (
                 <p className="mt-4 text-sm text-slate-400">
                     También podés comunicarte al{' '}
-                    <a href={`tel:${CLINIC.phone}`} className="font-medium underline animate-pulse" style={{ color: 'var(--landing-primary, #0d9488)' }}>
+                    <a href={`tel:${CLINIC.phone}`} onClick={() => pushEvento('click_telefono', { ubicacion: 'reserva_exito' })} className="font-medium underline animate-pulse" style={{ color: 'var(--landing-primary, #0d9488)' }}>
                         {CLINIC.phone}
                     </a>
                 </p>
@@ -1343,6 +1344,7 @@ export function BookingForm({ slug = 'alvarez' }: { slug?: string }) {
                 if (result.error) {
                     glassAlert.error({ title: 'Error', description: result.error })
                 } else {
+                    pushEvento('reserva_enviada', { tenant: slug })
                     // Si el consultorio tiene activada la seña obligatoria, redirigir a Mercado Pago
                     if (result.requiereSenia && result.turnoId && result.montoSenia) {
                         // DT-004: sólo se pasa turnoId; el monto y el resto se derivan server-side.

@@ -7,6 +7,7 @@ import { MapPin, Phone, ChevronLeft, ChevronRight } from 'lucide-react'
 import type { LandingConfig } from '@/lib/types/landing'
 import { TenantLogo } from '@/components/ui/tenant-logo'
 import { motion, AnimatePresence } from 'framer-motion'
+import { pushEvento } from '@/lib/marketing/eventos'
 
 const SLIDES = [
     {
@@ -335,6 +336,7 @@ export function HeroSection({ onBookingClick, config, clinicName, slug }: Props)
                             <a 
                                 key={idx} 
                                 href={href} 
+                                onClick={() => pushEvento(isMobile ? 'click_whatsapp' : 'click_telefono', { ubicacion: 'hero' })}
                                 target={isMobile ? "_blank" : undefined} 
                                 rel={isMobile ? "noopener noreferrer" : undefined} 
                                 className="flex items-center gap-2 rounded-full bg-white/85 backdrop-blur-md border border-white/80 px-5 py-3 text-xs text-slate-800 font-black shadow-lg shadow-slate-200/50 hover:scale-[1.02] hover:bg-white transition-all cursor-pointer"

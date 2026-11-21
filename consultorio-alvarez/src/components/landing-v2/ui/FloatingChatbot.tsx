@@ -25,6 +25,7 @@ import { crearReservaPublica, getTurnosDisponibles, getConfiguracionSeniaPublica
 import { crearPreferenciaPagoSenia } from '@/lib/actions/mercadopago'
 import { format, addDays, parseISO, isToday, isTomorrow } from 'date-fns'
 import { es } from 'date-fns/locale'
+import { pushEvento } from '@/lib/marketing/eventos'
 
 interface FloatingChatbotProps {
     slug: string
@@ -219,6 +220,8 @@ export function FloatingChatbot({
                 setSubmitting(false)
                 return
             }
+
+            pushEvento('reserva_enviada', { tenant: slug, origen: 'chatbot' })
 
             // Si el consultorio exige seña, redirigir a Mercado Pago (mismo flujo que el gestor web).
             if (res.requiereSenia && res.turnoId && res.montoSenia) {
