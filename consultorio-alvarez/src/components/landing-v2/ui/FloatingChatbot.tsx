@@ -1,5 +1,6 @@
 'use client'
 
+import { leerAtribucionCookie } from '@/lib/marketing/leer-atribucion-cliente'
 import { useState, useEffect, useRef } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
@@ -213,6 +214,8 @@ export function FloatingChatbot({
                 es_nuevo: booking.esNuevo,
                 notas: `Agendado por ${effectiveAssistantName}. Motivo: ${booking.motivo}`,
                 obraSocialId: booking.obraSocialId,
+                atribucion: leerAtribucionCookie(),
+                landingUrl: window.location.pathname,
             })
 
             if (res.error) {

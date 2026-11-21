@@ -1,5 +1,6 @@
 'use client'
 
+import { leerAtribucionCookie } from '@/lib/marketing/leer-atribucion-cliente'
 import { useState, useMemo, useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { cn } from '@/lib/utils'
@@ -1327,6 +1328,8 @@ export function BookingForm({ slug = 'alvarez' }: { slug?: string }) {
             try {
                 const result = await crearReservaPublica({
                     tenantSlug: slug,
+                    atribucion: leerAtribucionCookie(),
+                    landingUrl: window.location.pathname,
                     fecha: selectedDate!,
                     hora: selectedTime!,
                     profesionalId: professionalId,

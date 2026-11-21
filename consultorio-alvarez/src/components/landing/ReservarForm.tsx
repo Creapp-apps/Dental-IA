@@ -1,5 +1,6 @@
 'use client'
 
+import { leerAtribucionCookie } from '@/lib/marketing/leer-atribucion-cliente'
 import { useState, useMemo } from 'react'
 import type { Tenant, Profesional, TipoTratamiento } from '@/types'
 import { Check, ChevronRight, ChevronLeft, Calendar, CalendarDays, User, Stethoscope, Clock, CheckCircle2, Loader2 } from 'lucide-react'
@@ -485,6 +486,8 @@ export function ReservarForm({ tenant, profesionales, tratamientos }: Props) {
         try {
             const result = await crearReservaPublica({
                 tenantSlug: tenant.slug,
+                atribucion: leerAtribucionCookie(),
+                landingUrl: window.location.pathname,
                 fecha: selectedDate,
                 hora: selectedTime,
                 profesionalId,

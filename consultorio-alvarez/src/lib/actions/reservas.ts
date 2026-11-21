@@ -5,6 +5,8 @@ import { revalidatePath } from 'next/cache'
 import { normalizarTelefonoArgentino, limpiarTituloProfesional } from '@/lib/utils'
 import { getWhatsAppCredentialsForTenant } from '@/lib/whatsapp'
 import { calcularSenia } from '@/lib/pagos/senia'
+import { construirFilaAtribucion } from '@/lib/marketing/fila-atribucion'
+import type { Atribucion } from '@/lib/marketing/atribucion'
 import { capHorizonte, horizonteMaximo, fechaEnLista, esquemaFechasAHorario, slotColisiona } from '@/lib/disponibilidad/disponibilidad-core'
 
 async function getTenantBySlug(slug: string) {
@@ -382,6 +384,8 @@ export async function crearReservaPublica(data: {
     planSeleccionado?: string | null
     dni?: string | null
     pacienteExistenteId?: string | null
+    atribucion?: Atribucion
+    landingUrl?: string
 }) {
     const supabase = createAdminClient()
     const tenant = await getTenantBySlug(data.tenantSlug)
@@ -682,6 +686,25 @@ export async function crearReservaPublica(data: {
         .single()
 
     if (error) return { error: error.message }
+
+    // --- ATRIBUCIÓN (Google Ads): no fatal, la reserva ya está creada ---
+    // tenant_id explícito: el default get_user_tenant_id() es NULL con service_role.
+    // data.atribucion viene de una cookie del cliente: construirFilaAtribucion la sanitiza.
+    try {
+        if (turnoData?.id) {
+            const fila = construirFilaAtribucion({
+                tenantId: tenant.id,
+                turnoId: turnoData.id,
+                pacienteId,
+                atribucion: data.atribucion as Atribucion,
+                landingUrl: typeof data.landingUrl === 'string' ? data.landingUrl : null,
+            })
+            const { error: atribError } = await supabase.from('atribucion_leads').insert(fila)
+            if (atribError) console.error('atribucion_leads insert falló (reserva OK):', atribError.message)
+        }
+    } catch (atribErr) {
+        console.error('atribucion_leads excepción (reserva OK):', atribErr)
+    }
 
     // --- DISPARAR NOTIFICACION REALTIME ---
     const diasSemana = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado']
