@@ -77,9 +77,11 @@ export async function actualizarEstadoLead(turnoId: string, estado: EstadoFunnel
         .update({ estado_funnel: estado, updated_at: new Date().toISOString() })
         .eq('id', lead.id)
         .eq('tenant_id', actor.tenantId)
+        // Compare-and-set: sólo si el estado sigue siendo el que validamos.
+        .eq('estado_funnel', lead.estado_funnel)
         .select('id')
     if (error) return { error: 'No se pudo actualizar el estado del lead.' }
-    if (!actualizado?.length) return { error: 'No se pudo actualizar el estado del lead.' }
+    if (!actualizado?.length) return { error: 'El estado del lead cambió, recargá y reintentá.' }
 
     revalidatePath('/agenda')
     return { success: true as const, estado }
