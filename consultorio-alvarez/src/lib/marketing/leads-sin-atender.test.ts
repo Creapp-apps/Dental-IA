@@ -20,4 +20,8 @@ describe('leadsSinAtender', () => {
         const leads = [{ id: '4', estado_funnel: 'perdido', primera_respuesta_at: null, created_at: '2026-11-21T10:00:00Z' }]
         expect(leadsSinAtender(leads as any, new Date('2026-11-21T11:00:00Z'), 30)).toEqual([])
     })
+    test('lead exactamente en el umbral no entra', () => {
+        const leads = [{ ...base, id: '5', created_at: '2026-11-21T10:00:00Z' }]
+        expect(leadsSinAtender(leads as any, new Date('2026-11-21T10:30:00Z'), 30)).toEqual([])
+    })
 })

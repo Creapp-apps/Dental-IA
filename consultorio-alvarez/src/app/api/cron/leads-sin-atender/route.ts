@@ -4,6 +4,7 @@ import { leadsSinAtender } from '@/lib/marketing/leads-sin-atender'
 
 const UMBRAL_MIN = 30
 const MOTIVO = 'lead_sin_atender'
+const VENTANA_DIAS = 7
 
 export async function GET(request: NextRequest) {
     return handleLeadsSinAtender(request)
@@ -25,6 +26,7 @@ async function handleLeadsSinAtender(request: NextRequest) {
 
         const admin = createAdminClient()
         const ahora = new Date()
+        const desdeIso = new Date(ahora.getTime() - VENTANA_DIAS * 24 * 60 * 60_000).toISOString()
 
         const { data: tenants, error: errT } = await admin
             .from('tenants')
@@ -40,6 +42,7 @@ async function handleLeadsSinAtender(request: NextRequest) {
                 .eq('tenant_id', t.id)
                 .eq('estado_funnel', 'nuevo')
                 .is('primera_respuesta_at', null)
+                .gte('created_at', desdeIso)
             if (errL) {
                 console.error('leads-sin-atender: error leyendo leads', t.id, errL.message)
                 continue
@@ -48,14 +51,17 @@ async function handleLeadsSinAtender(request: NextRequest) {
             const pendientes = leadsSinAtender((rows || []) as any[], ahora, UMBRAL_MIN)
             if (pendientes.length === 0) continue
 
-            // Dedup: leads de este tenant ya alertados.
-            const ids = pendientes.map(l => l.id)
-            const { data: previas } = await admin
+            // Dedup: notificaciones recientes del tenant (misma ventana), filtradas en memoria.
+            const { data: previas, error: errP } = await admin
                 .from('notificaciones')
                 .select('referencia_id')
                 .eq('tenant_id', t.id)
                 .eq('motivo', MOTIVO)
-                .in('referencia_id', ids)
+                .gte('created_at', desdeIso)
+            if (errP) {
+                console.error('leads-sin-atender: error en dedup, se omite el tenant', t.id, errP.message)
+                continue
+            }
             const yaAlertados = new Set((previas || []).map((p: any) => p.referencia_id))
 
             for (const lead of pendientes) {

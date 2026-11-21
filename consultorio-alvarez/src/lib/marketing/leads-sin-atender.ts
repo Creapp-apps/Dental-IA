@@ -11,6 +11,6 @@ export function leadsSinAtender<T extends LeadAtencion>(leads: T[], ahora: Date,
     return leads.filter(l =>
         l.estado_funnel === 'nuevo' &&
         l.primera_respuesta_at == null &&
-        new Date(l.created_at).getTime() <= limite
+        new Date(l.created_at).getTime() < limite
     )
 }
