@@ -1,5 +1,5 @@
 import { describe, test, expect } from 'vitest'
-import { parseAtribucion, fuenteDeLead } from './atribucion'
+import { parseAtribucion, fuenteDeLead, mergeAtribucion } from './atribucion'
 
 describe('parseAtribucion', () => {
     test('parseAtribucion extrae gclid y utm', () => {
@@ -25,5 +25,16 @@ describe('fuenteDeLead', () => {
     })
     test('fuenteDeLead directo sin señales', () => {
         expect(fuenteDeLead(parseAtribucion(''))).toBe('directo')
+    })
+})
+
+describe('mergeAtribucion', () => {
+    test('mergeAtribucion mantiene first-touch', () => {
+        const previa = parseAtribucion('?gclid=first')
+        const nueva = parseAtribucion('')
+        expect(mergeAtribucion(previa, nueva).gclid).toBe('first')
+    })
+    test('mergeAtribucion toma la nueva si no hay previa', () => {
+        expect(mergeAtribucion(null, parseAtribucion('?gclid=new')).gclid).toBe('new')
     })
 })

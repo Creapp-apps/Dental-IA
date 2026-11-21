@@ -35,3 +35,10 @@ export function fuenteDeLead(a: Atribucion): FuenteLead {
     if (a.gclid || a.gbraid || a.wbraid || a.utmSource) return 'web_ads'
     return 'directo'
 }
+
+// First-touch: si la previa ya trae señal se conserva entera (no se mezclan
+// campos de toques distintos); si no, se toma la nueva.
+export function mergeAtribucion(previa: Atribucion | null, nueva: Atribucion): Atribucion {
+    if (previa && fuenteDeLead(previa) !== 'directo') return previa
+    return nueva
+}

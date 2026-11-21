@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { ForceLightMode } from '@/components/landing-saas/ForceLightMode'
+import { CapturaAtribucion } from '@/components/marketing/CapturaAtribucion'
 
 export default function LandingLayout({ children }: { children: ReactNode }) {
     return (
@@ -11,6 +12,7 @@ export default function LandingLayout({ children }: { children: ReactNode }) {
             }}
         >
             <ForceLightMode />
+            <CapturaAtribucion />
             {children}
         </div>
     )
