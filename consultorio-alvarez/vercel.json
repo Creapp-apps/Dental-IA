@@ -15,6 +15,10 @@
     {
       "path": "/api/cron/send-recalls",
       "schedule": "0 13 * * *"
+    },
+    {
+      "path": "/api/cron/leads-sin-atender",
+      "schedule": "*/15 * * * *"
     }
   ]
 }
