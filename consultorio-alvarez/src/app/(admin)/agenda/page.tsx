@@ -2,6 +2,7 @@ import { startOfWeek, endOfWeek, parseISO, format, addDays, startOfMonth, endOfM
 import { getProfesionales, getTiposTratamiento, getTurnosSemana, getCurrentUsuario } from '@/lib/supabase/queries'
 import { getLandingConfigAdmin } from '@/lib/actions/landing'
 import { getTenantConfig } from '@/lib/actions/config'
+import { tenantActualTieneAddonGoogleAds } from '@/lib/actions/marketing-leads'
 import { AgendaView } from '@/components/agenda/AgendaView'
 import { createAdminClient } from '@/lib/supabase/admin'
 
@@ -55,12 +56,13 @@ export default async function AgendaPage({ searchParams }: PageProps) {
         fin = endOfMonth(focusDate)
     }
 
-    const [profesionales, tiposTratamiento, turnos, landingConfig, tenantConfig] = await Promise.all([
+    const [profesionales, tiposTratamiento, turnos, landingConfig, tenantConfig, addonGoogleAds] = await Promise.all([
         getProfesionales(),
         getTiposTratamiento(),
         getTurnosSemana(inicio, fin, profIdFiltro),
         getLandingConfigAdmin(),
         getTenantConfig(),
+        tenantActualTieneAddonGoogleAds(),
     ])
 
     return (
@@ -72,6 +74,7 @@ export default async function AgendaPage({ searchParams }: PageProps) {
             landingConfig={landingConfig}
             horarios={tenantConfig?.horarios || []}
             currentUsuario={usuario}
+            addonGoogleAds={addonGoogleAds}
         />
     )
 }

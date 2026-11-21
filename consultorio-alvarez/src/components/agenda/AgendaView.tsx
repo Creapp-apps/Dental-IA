@@ -27,6 +27,7 @@ import {
 import { cn } from '@/lib/utils'
 import { AgendaMobileList } from '@/components/agenda/AgendaMobileList'
 import { ConfirmModal } from '@/components/ui/confirm-modal'
+import { EmbudoLeadControls } from '@/components/marketing/EmbudoLeadControls'
 import { NotificarDemoraModal } from '@/components/agenda/NotificarDemoraModal'
 import {
     Dialog,
@@ -136,6 +137,7 @@ interface AgendaViewProps {
     landingConfig?: any
     horarios?: any[]
     currentUsuario?: any
+    addonGoogleAds?: boolean
 }
 
 export function AgendaView({
@@ -147,6 +149,7 @@ export function AgendaView({
     landingConfig,
     horarios = [],
     currentUsuario,
+    addonGoogleAds = false,
 }: AgendaViewProps) {
     const router = useRouter()
     const searchParams = useSearchParams()
@@ -2647,6 +2650,7 @@ export function AgendaView({
                 landingConfig={landingConfig}
                 onImprimirTicket={handleImprimirTicket}
                 profesionales={profesionales}
+                addonGoogleAds={addonGoogleAds}
             />
 
             {/* Modal de Búsqueda Rápida de Turnos */}
@@ -3235,6 +3239,7 @@ interface TurnoDetailModalProps {
     landingConfig?: any
     onImprimirTicket: (turno: any) => void
     profesionales?: any[]
+    addonGoogleAds?: boolean
 }
 
 function TurnoDetailModal({
@@ -3250,6 +3255,7 @@ function TurnoDetailModal({
     landingConfig,
     onImprimirTicket,
     profesionales = [],
+    addonGoogleAds = false,
 }: TurnoDetailModalProps) {
     const [isSendingReminder, setIsSendingReminder] = useState(false)
 
@@ -3369,6 +3375,9 @@ function TurnoDetailModal({
                             <p className="text-xs italic text-slate-300 font-mono bg-black/40 p-2 rounded-lg border border-white/5 whitespace-pre-line leading-relaxed">{turno.notas}</p>
                         </div>
                     )}
+
+                    {/* Embudo del lead (add-on Google Ads) */}
+                    <EmbudoLeadControls turnoId={turno.id} habilitado={addonGoogleAds} />
                 </div>
 
                 {/* Footer and Actions */}
