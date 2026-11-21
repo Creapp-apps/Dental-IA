@@ -9,6 +9,11 @@ describe('parseAtribucion', () => {
         expect(a.utmCampaign).toBe('implantes')
         expect(a.keyword).toBe('precio implante')
     })
+    test('parseAtribucion normaliza vacío a null y keyword cae a utm_term', () => {
+        const a = parseAtribucion('?gclid=&utm_term=precio')
+        expect(a.gclid).toBeNull()
+        expect(a.keyword).toBe('precio')
+    })
     test('parseAtribucion sin params devuelve todo null', () => {
         expect(parseAtribucion('')).toEqual({ gclid:null,gbraid:null,wbraid:null,utmSource:null,utmMedium:null,utmCampaign:null,utmTerm:null,utmContent:null,keyword:null })
     })
