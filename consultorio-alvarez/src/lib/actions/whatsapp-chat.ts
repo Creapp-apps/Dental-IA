@@ -8,6 +8,7 @@ import { rutaTenant } from '@/lib/storage/rutas'
 import { normalizarTelefonoArgentino } from '@/lib/utils'
 import { revalidatePath } from 'next/cache'
 import type { Prioridad } from '@/lib/mensajes/triage'
+import { marcarPrimeraRespuestaPorConversacion } from '@/lib/marketing/primera-respuesta'
 
 export type EstadoWaConversacion = 'BOT' | 'HUMANO_PENDIENTE' | 'HUMANO_ATENDIENDO' | 'CERRADO'
 
@@ -314,6 +315,9 @@ export async function enviarMensajeAgente(conversacionId: string, texto: string)
         // Responder = atender: limpia la alerta del dashboard
         await marcarAlertasDeConversacionLeidas(admin, tenantId, conversacionId)
 
+        // Saliente manual (agente): primera respuesta humana al lead de ads. Best-effort.
+        await marcarPrimeraRespuestaPorConversacion(admin, tenantId, conversacion)
+
         revalidatePath('/mensajes')
 
         return { success: true, mensaje: nuevoMensaje as any }
@@ -481,6 +485,9 @@ export async function enviarAdjuntoAgente(conversacionId: string, formData: Form
 
         // Responder con adjunto = atender: limpia la alerta del dashboard
         await marcarAlertasDeConversacionLeidas(admin, tenantId, conversacionId)
+
+        // Saliente manual (agente): primera respuesta humana al lead de ads. Best-effort.
+        await marcarPrimeraRespuestaPorConversacion(admin, tenantId, conversacion)
 
         revalidatePath('/mensajes')
 
