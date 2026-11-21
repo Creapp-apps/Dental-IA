@@ -386,6 +386,8 @@ export async function crearReservaPublica(data: {
     pacienteExistenteId?: string | null
     atribucion?: Atribucion
     landingUrl?: string
+    // Solo lo setea el flujo de WhatsApp: fuerza fuente='whatsapp' en atribucion_leads.
+    origenWhatsApp?: boolean
 }) {
     const supabase = createAdminClient()
     const tenant = await getTenantBySlug(data.tenantSlug)
@@ -698,7 +700,7 @@ export async function crearReservaPublica(data: {
                 pacienteId,
                 atribucion: data.atribucion as Atribucion,
                 landingUrl: typeof data.landingUrl === 'string' ? data.landingUrl : null,
-            })
+            }, data.origenWhatsApp === true ? 'whatsapp' : undefined)
             const { error: atribError } = await supabase.from('atribucion_leads').insert(fila)
             if (atribError) console.error('atribucion_leads insert falló (reserva OK):', atribError.message)
         }

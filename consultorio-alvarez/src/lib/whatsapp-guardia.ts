@@ -1,5 +1,7 @@
 import { createAdminClient } from '@/lib/supabase/admin'
 import { getTurnosDisponibles } from '@/lib/actions/reservas'
+import { construirFilaAtribucion } from '@/lib/marketing/fila-atribucion'
+import { parseAtribucion } from '@/lib/marketing/atribucion'
 
 export interface TriageItem {
     id: string
@@ -287,6 +289,17 @@ export async function agendarTurnoGuardiaWhatsApp(params: {
         if (error || !turno) {
             console.error('[WA GUARDIA] Error al crear turno de guardia:', error)
             return { ok: false, motivo: 'error' }
+        }
+        // Atribución (Google Ads): lead de WhatsApp. No fatal; tenant_id explícito (service_role).
+        try {
+            const fila = construirFilaAtribucion(
+                { tenantId, turnoId: turno.id, pacienteId, atribucion: parseAtribucion(''), landingUrl: null },
+                'whatsapp'
+            )
+            const { error: atribError } = await admin.from('atribucion_leads').insert(fila)
+            if (atribError) console.error('[WA GUARDIA] atribucion_leads insert falló (turno OK):', atribError.message)
+        } catch (atribErr) {
+            console.error('[WA GUARDIA] atribucion_leads excepción (turno OK):', atribErr)
         }
         return { ok: true, turnoId: turno.id, profesionalId, pacienteId }
     } catch (err) {

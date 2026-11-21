@@ -628,7 +628,8 @@ export async function procesarMensajeAutonomo({
             apellido: estadoActivo.apellido || 'Reserva',
             dni: dniDetectado,
             telefono: cleanPhone,
-            es_nuevo: 'si'
+            es_nuevo: 'si',
+            origenWhatsApp: true,
         })
 
         await setReservaCtx(admin, conversacionId, null)
@@ -837,7 +838,8 @@ export async function procesarMensajeAutonomo({
             apellido,
             dni,
             telefono: cleanPhone,
-            es_nuevo: 'no'
+            es_nuevo: 'no',
+            origenWhatsApp: true,
         })
 
         await setReservaCtx(admin, conversacionId, null)

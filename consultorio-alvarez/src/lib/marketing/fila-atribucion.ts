@@ -52,7 +52,7 @@ export function construirFilaAtribucion(input: {
     pacienteId: string | null
     atribucion: Atribucion
     landingUrl: string | null
-}): AtribucionLeadInsert {
+}, fuenteOverride?: FuenteLead): AtribucionLeadInsert {
     const a = sanitizarAtribucion(input.atribucion)
     return {
         tenant_id: input.tenantId,
@@ -68,7 +68,7 @@ export function construirFilaAtribucion(input: {
         utm_content: a.utmContent,
         keyword: a.keyword,
         landing_url: str(input.landingUrl, MAX_URL),
-        fuente: fuenteDeLead(a),
+        fuente: fuenteOverride ?? fuenteDeLead(a),
         estado_funnel: 'nuevo',
         conversion_name: null,
     }

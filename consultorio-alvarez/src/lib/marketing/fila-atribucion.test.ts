@@ -12,6 +12,11 @@ describe('construirFilaAtribucion', () => {
         expect(fila.fuente).toBe('directo')
         expect(fila.gclid).toBeNull()
     })
+    test('fuenteOverride whatsapp con atribución vacía -> whatsapp', () => {
+        const fila = construirFilaAtribucion({ tenantId: 't', turnoId: 'tu', pacienteId: 'p', atribucion: parseAtribucion(''), landingUrl: null }, 'whatsapp')
+        expect(fila.fuente).toBe('whatsapp')
+        expect(fila.tenant_id).toBe('t')
+    })
     test('sanitiza input no confiable: ignora claves ajenas y tipos no string', () => {
         const sucio = { gclid: 'g', utmSource: 123, keyword: { x: 1 }, tenant_id: 'evil', fuente: 'whatsapp' } as unknown
         const fila = construirFilaAtribucion({ tenantId: 't', turnoId: 'tu', pacienteId: null, atribucion: sucio as never, landingUrl: null })
