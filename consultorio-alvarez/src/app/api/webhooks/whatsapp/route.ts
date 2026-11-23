@@ -521,20 +521,53 @@ export async function POST(request: NextRequest) {
                         normalized.includes('re programar') ||
                         normalized.includes('reprogramar el turno');
 
-                    // RC1: CANCELAR solo con lenguaje EXPLÍCITO de cancelación.
-                    // Los síntomas / excusas ("fiebre", "no llego", "se me complica",
-                    // "accidente", etc.) NO cancelan acá: caen al auto-flow que ofrece
-                    // botones para que el paciente elija (sin acción en falso).
-                    // "no cancelar" / "cancelar para reprogramar" NO cuentan como cancelar.
-                    const matchesCancel =
-                        !matchesReprogram && (
-                            normalized === 'no' ||
-                            normalized === 'no asisto' ||
-                            normalized === 'no, cancelar' ||
-                            normalized.includes('anular') ||
-                            normalized.includes('dar de baja') ||
-                            (normalized.includes('cancel') && !normalized.includes('no cancel'))
-                        );
+                    // Señal CRUDA de cancelación (incluye "no cancelar" / "canceloooo").
+                    // Sirve para dos cosas: (a) desempatar ambigüedad y (b) mandar al
+                    // paciente a los botones en vez de dejarlo caer al "no entendí".
+                    // "No, cancelar" (sí cancelar) vs "no cancelar" (no cancelar) quedan
+                    // indistinguibles tras normalizar: por eso NUNCA accionamos, ofrecemos
+                    // botones para que elija explícito.
+                    const senalCancel =
+                        normalized === 'no' ||
+                        normalized === 'no asisto' ||
+                        normalized.includes('cancel') ||
+                        normalized.includes('anular') ||
+                        normalized.includes('dar de baja');
+
+                    // Ambigüedad: un MISMO mensaje pide cosas opuestas
+                    // ("si, confirmo... cancelo canceloooo") o confirmar + reprogramar.
+                    // No accionamos en falso: lo mandamos a elegir con botones.
+                    const ambiguo =
+                        (matchesConfirm && senalCancel) ||
+                        (matchesConfirm && matchesReprogram);
+
+                    // Helper local: re-ofrecer los 3 botones del turno objetivo.
+                    const ofrecerBotonesObjetivo = async (accion: string) => {
+                        const creds = await getWhatsAppCredentialsForTenant(tenantId)
+                        if (!creds) return
+                        const fechaTurno = new Date(objetivo.fechaInicio).toLocaleString('es-AR', {
+                            weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit',
+                            timeZone: 'America/Argentina/Buenos_Aires'
+                        })
+                        const cuerpo = accion === 'contradiccion_ofrece_botones'
+                            ? `Recibí varios mensajes 🙈 Para no equivocarme con tu turno del *${fechaTurno} hs*, tocá una opción 👇`
+                            : `Sobre tu turno del *${fechaTurno} hs* 👇\n¿Qué querés hacer?`
+                        await enviarBotonesWhatsApp(creds, cleanPhone, cuerpo,
+                            [
+                                { id: `CONFIRMAR_TURNO_${objetivo.turnoId}`, title: '✅ Mantenerlo' },
+                                { id: `REPROGRAMAR_TURNO_${objetivo.turnoId}`, title: '🔄 Reprogramar' },
+                                { id: `CANCELAR_TURNO_${objetivo.turnoId}`, title: '❌ Cancelar' },
+                            ],
+                            conversacionId ? { tenantId, conversacionId, accion } : undefined
+                        )
+                    }
+
+                    if (ambiguo) {
+                        // Mensaje contradictorio en sí mismo: nunca accionamos, pedimos elegir.
+                        console.log(`🤔 Mensaje ambiguo (confirma y cancela/reprograma a la vez): "${normalized}". Ofreciendo botones.`)
+                        await ofrecerBotonesObjetivo('contradiccion_ofrece_botones')
+                        return NextResponse.json({ success: true })
+                    }
 
                     if (matchesConfirm) {
                         turnoIdToUpdate = objetivo.turnoId
@@ -542,27 +575,13 @@ export async function POST(request: NextRequest) {
                     } else if (matchesReprogram) {
                         turnoIdToUpdate = objetivo.turnoId
                         respuestaPaciente = 'REPROGRAMAR'
-                    } else if (matchesCancel) {
-                        // NUNCA cancelamos un turno desde texto libre: puede ser una
-                        // condicional o pregunta (ej. "¿si pago copago? cancelo turno").
-                        // Ofrecemos los botones para que el paciente elija explícitamente.
-                        const creds = await getWhatsAppCredentialsForTenant(tenantId)
-                        if (creds) {
-                            const fechaTurno = new Date(objetivo.fechaInicio).toLocaleString('es-AR', {
-                                weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit',
-                                timeZone: 'America/Argentina/Buenos_Aires'
-                            })
-                            await enviarBotonesWhatsApp(creds, cleanPhone,
-                                `Sobre tu turno del *${fechaTurno} hs* 👇\n¿Qué querés hacer?`,
-                                [
-                                    { id: `CONFIRMAR_TURNO_${objetivo.turnoId}`, title: '✅ Mantenerlo' },
-                                    { id: `REPROGRAMAR_TURNO_${objetivo.turnoId}`, title: '🔄 Reprogramar' },
-                                    { id: `CANCELAR_TURNO_${objetivo.turnoId}`, title: '❌ Cancelar' },
-                                ],
-                                conversacionId ? { tenantId, conversacionId, accion: 'cancelar_ofrece_botones' } : undefined
-                            )
-                            return NextResponse.json({ success: true })
-                        }
+                    } else if (senalCancel) {
+                        // NUNCA cancelamos desde texto libre (ver nota de senalCancel):
+                        // ofrecemos botones para que el paciente elija explícito, en vez de
+                        // caer al fallback "No pude ayudarte" (que fue lo que le pasó a Camila
+                        // Ricagno con "Canceloooo").
+                        await ofrecerBotonesObjetivo('cancelar_ofrece_botones')
+                        return NextResponse.json({ success: true })
                     }
                 }
             }
@@ -598,7 +617,7 @@ export async function POST(request: NextRequest) {
             // reclick: lo ignoramos (no re-notificamos ni re-despachamos plantilla).
             const { data: ultimoRecordatorio } = await admin
                 .from('recordatorios')
-                .select('estado_envio, respuesta_paciente')
+                .select('estado_envio, respuesta_paciente, fecha_respuesta')
                 .eq('turno_id', turnoIdToUpdate)
                 .eq('tenant_id', tenantId)
                 .order('created_at', { ascending: false })
@@ -609,6 +628,107 @@ export async function POST(request: NextRequest) {
                 ultimoRecordatorio?.respuesta_paciente === respuestaPaciente) {
                 console.log(`[WA WEBHOOK] Reclick de "${respuestaPaciente}" en turno ${turnoIdToUpdate} ya respondido. Ignorado (anti rage-click).`)
                 return NextResponse.json({ success: true, message: 'Duplicate action ignored' })
+            }
+
+            // ── GUARD ANTI-CONTRADICCIÓN (flip-flop cancelar↔confirmar) ──
+            // El rage-click de arriba solo frena la MISMA acción repetida. Si el paciente
+            // manda una acción OPUESTA a la recién registrada dentro de una ventana corta
+            // (ej: cancela y 10s después "si, confirmo"), NO hacemos flip-flop: eso generaba
+            // dos plantillas contradictorias ("cancelado" + "confirmado"), como le pasó a
+            // Camila Ricagno. Le pedimos que elija con botones; si reincide, a humano.
+            const VENTANA_CONTRADICCION_MS = 2 * 60 * 1000
+            const respondidoHaceMs = ultimoRecordatorio?.fecha_respuesta
+                ? Date.now() - new Date(ultimoRecordatorio.fecha_respuesta).getTime()
+                : Infinity
+            const esContradiccion =
+                ultimoRecordatorio?.estado_envio === 'RESPONDIDO' &&
+                !!ultimoRecordatorio?.respuesta_paciente &&
+                ultimoRecordatorio.respuesta_paciente !== respuestaPaciente &&
+                respondidoHaceMs < VENTANA_CONTRADICCION_MS
+
+            if (esContradiccion) {
+                // ¿ya le re-ofrecimos botones por contradicción hace poco?
+                let yaReofrecido = false
+                if (conversacionId) {
+                    const desde = new Date(Date.now() - 10 * 60 * 1000).toISOString()
+                    const { count } = await admin
+                        .from('whatsapp_mensajes')
+                        .select('id', { count: 'exact', head: true })
+                        .eq('conversacion_id', conversacionId)
+                        .eq('remitente', 'bot')
+                        .contains('metadata', { accion: 'contradiccion_ofrece_botones' })
+                        .gte('created_at', desde)
+                    yaReofrecido = (count ?? 0) > 0
+                }
+
+                // Si tocó un BOTÓN explícito DESPUÉS de que le pedimos elegir, esa es su
+                // decisión final: la honramos (cae y ejecuta la acción normalmente).
+                const esTapTrasReoferta = !!buttonPayload && yaReofrecido
+
+                if (!esTapTrasReoferta) {
+                    const creds = await getWhatsAppCredentialsForTenant(tenantId)
+
+                    if (yaReofrecido) {
+                        // Reincide (sigue contradiciendo tras pedirle que elija): a humano.
+                        console.log(`[WA WEBHOOK] Contradicción reincidente en turno ${turnoIdToUpdate}. Derivando a humano.`)
+                        if (conversacionId) {
+                            await admin.from('whatsapp_conversaciones')
+                                .update({ estado: 'HUMANO_PENDIENTE', prioridad: 'amarillo', motivo: 'contradiccion_turno', updated_at: new Date().toISOString() })
+                                .eq('id', conversacionId)
+                            await admin.from('notificaciones').insert({
+                                tenant_id: tenantId,
+                                titulo: '💬 Paciente con respuestas contradictorias — derivar',
+                                mensaje: `Paciente (+${cleanPhone}) manda confirmar/cancelar en loop sobre su turno. Revisar y resolver a mano.`,
+                                tipo: 'turno_reprogramado',
+                                referencia_id: conversacionId,
+                                prioridad: 'amarillo',
+                                motivo: 'contradiccion_turno',
+                                leida: false
+                            })
+                            try {
+                                const { sendPushToRole } = await import('@/lib/push-notifications/send-push')
+                                await sendPushToRole('admin', tenantId, '💬 Paciente contradictorio', `Paciente (+${cleanPhone}) confirma y cancela en loop. Resolver a mano.`, '/mensajes')
+                            } catch {}
+                        }
+                        if (creds) {
+                            let linkSecretaria = ''
+                            try {
+                                const { data: tnt } = await admin.from('tenants').select('telefono').eq('id', tenantId).maybeSingle()
+                                if (tnt?.telefono) {
+                                    const norm = normalizarTelefonoArgentino(tnt.telefono)
+                                    const waPhone = norm.startsWith('54') ? `549${norm.substring(2)}` : norm
+                                    if (waPhone) linkSecretaria = `https://wa.me/${waPhone}`
+                                }
+                            } catch {}
+                            const msg = linkSecretaria
+                                ? `Para no equivocarme con tu turno, mejor te atiende una persona del equipo 🙏\n${linkSecretaria}`
+                                : `Para no equivocarme con tu turno, ya avisé a una persona del equipo para que te responda por acá 🙏`
+                            await enviarTextoWhatsApp(creds, cleanPhone, msg,
+                                conversacionId ? { tenantId, conversacionId, accion: 'contradiccion_derivado' } : undefined)
+                        }
+                        return NextResponse.json({ success: true, message: 'Contradiction escalated to human' })
+                    }
+
+                    // Primera contradicción: re-ofrecemos los 3 botones (una sola vez).
+                    console.log(`[WA WEBHOOK] Contradicción en turno ${turnoIdToUpdate} (antes "${ultimoRecordatorio?.respuesta_paciente}", ahora "${respuestaPaciente}"). Re-ofreciendo botones.`)
+                    if (creds) {
+                        const fechaTurno = new Date(turno.fecha_inicio).toLocaleString('es-AR', {
+                            weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit',
+                            timeZone: 'America/Argentina/Buenos_Aires'
+                        })
+                        await enviarBotonesWhatsApp(creds, cleanPhone,
+                            `Recibí varios mensajes 🙈 Para no equivocarme con tu turno del *${fechaTurno} hs*, tocá una opción 👇`,
+                            [
+                                { id: `CONFIRMAR_TURNO_${turnoIdToUpdate}`, title: '✅ Mantenerlo' },
+                                { id: `REPROGRAMAR_TURNO_${turnoIdToUpdate}`, title: '🔄 Reprogramar' },
+                                { id: `CANCELAR_TURNO_${turnoIdToUpdate}`, title: '❌ Cancelar' },
+                            ],
+                            conversacionId ? { tenantId, conversacionId, accion: 'contradiccion_ofrece_botones' } : undefined
+                        )
+                    }
+                    return NextResponse.json({ success: true, message: 'Contradiction, buttons re-offered' })
+                }
+                // esTapTrasReoferta === true → honramos el tap: sigue el flujo normal.
             }
 
             // Si no es solicitud de reprogramar, actualizamos el estado físico del turno en la grilla
