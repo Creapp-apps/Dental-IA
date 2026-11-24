@@ -218,6 +218,16 @@ export function Sidebar({ tenantId, userEmail, userRole, themeColor, logoConfig,
 
         fetchPendingChats()
 
+        // Si el websocket de realtime cae (pestaña suspendida, red móvil), el
+        // badge quedaría congelado con el último valor. Reconciliamos contra la
+        // DB cada vez que la pestaña vuelve a estar visible o toma foco, y al
+        // (re)suscribirse el canal.
+        const refetchOnActive = () => {
+            if (document.visibilityState === 'visible') fetchPendingChats()
+        }
+        document.addEventListener('visibilitychange', refetchOnActive)
+        window.addEventListener('focus', refetchOnActive)
+
         const channel = supabase
             .channel(`sidebar-wa-${tenantId}`)
             .on(
@@ -232,9 +242,13 @@ export function Sidebar({ tenantId, userEmail, userRole, themeColor, logoConfig,
                     fetchPendingChats()
                 }
             )
-            .subscribe()
+            .subscribe((status) => {
+                if (status === 'SUBSCRIBED') fetchPendingChats()
+            })
 
         return () => {
+            document.removeEventListener('visibilitychange', refetchOnActive)
+            window.removeEventListener('focus', refetchOnActive)
             supabase.removeChannel(channel)
         }
     }, [tenantId, isProfesional])

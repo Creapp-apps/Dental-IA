@@ -57,14 +57,18 @@ interface AgendaMobileListProps {
     onAgendarLibre?: (profId: string, fecha: Date, hora: string) => void
 }
 
-/** Estilos de pill por estado para fondo oscuro (ESTADO_TURNO_COLOR de types es tema claro). */
+/**
+ * Estilos de pill por estado. En tema claro el chip es opaco con texto oscuro
+ * y borde, para que se lea sobre las tarjetas de color (urgencia, etc.). En
+ * tema oscuro se mantiene el tint translúcido con texto claro.
+ */
 const ESTADO_PILL: Record<EstadoTurno, string> = {
-    CONFIRMADO: 'bg-emerald-500/15 text-emerald-300',
-    PENDIENTE: 'bg-amber-500/15 text-amber-300',
-    EN_SALA: 'bg-blue-500/20 text-blue-300',
-    ATENDIDO: 'bg-slate-500/15 text-slate-300',
-    AUSENTE: 'bg-red-500/15 text-red-300',
-    CANCELADO: 'bg-red-500/15 text-red-300',
+    CONFIRMADO: 'bg-emerald-100 text-emerald-800 border border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-transparent',
+    PENDIENTE: 'bg-amber-100 text-amber-900 border border-amber-200 dark:bg-amber-500/15 dark:text-amber-300 dark:border-transparent',
+    EN_SALA: 'bg-blue-100 text-blue-800 border border-blue-200 dark:bg-blue-500/20 dark:text-blue-300 dark:border-transparent',
+    ATENDIDO: 'bg-slate-100 text-slate-700 border border-slate-200 dark:bg-slate-500/15 dark:text-slate-300 dark:border-transparent',
+    AUSENTE: 'bg-red-100 text-red-800 border border-red-200 dark:bg-red-500/15 dark:text-red-300 dark:border-transparent',
+    CANCELADO: 'bg-red-100 text-red-800 border border-red-200 dark:bg-red-500/15 dark:text-red-300 dark:border-transparent',
 }
 
 type Franja = 'Mañana' | 'Mediodía' | 'Tarde'
