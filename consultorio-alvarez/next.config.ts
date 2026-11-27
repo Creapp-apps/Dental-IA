@@ -15,7 +15,10 @@ const csp = [
   "default-src 'self'",
   "base-uri 'self'",
   "object-src 'none'",
-  "frame-ancestors 'none'",
+  // Permite que el sitio se muestre dentro del showcase de CreAPP ("Entrá y
+  // miralo funcionando") como iframe interactivo. Solo esos orígenes: el resto
+  // sigue bloqueado (anti-clickjacking vía frame-ancestors).
+  "frame-ancestors 'self' https://creapp.com.ar https://www.creapp.com.ar http://localhost:5199",
   `frame-src 'self' blob:${supabaseOrigin ? ' ' + supabaseOrigin : ''}`,
   "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
   "style-src 'self' 'unsafe-inline'",
@@ -31,7 +34,9 @@ const csp = [
 
 const securityHeaders = [
   { key: 'Content-Security-Policy', value: csp },
-  { key: 'X-Frame-Options', value: 'DENY' },
+  // Sin X-Frame-Options: no admite allowlist de orígenes (ALLOW-FROM está
+  // obsoleto) y en DENY bloquearía el framing aunque la CSP lo permita. El
+  // control de encuadre queda 100% en frame-ancestors (arriba).
   { key: 'X-Content-Type-Options', value: 'nosniff' },
   { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
   { key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains' },
