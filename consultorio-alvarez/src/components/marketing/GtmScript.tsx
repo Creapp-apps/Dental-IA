@@ -1,6 +1,7 @@
 'use client'
 
 import Script from 'next/script'
+import { useNonce } from '@/components/providers/NonceProvider'
 
 /**
  * Consent Mode v2 + GTM en UN solo script inline: primero el
@@ -10,6 +11,7 @@ import Script from 'next/script'
  * `consent update` inmediato, antes de cargar GTM.
  */
 export function GtmScript({ gtmContainerId }: { gtmContainerId?: string | null }) {
+    const nonce = useNonce()
     if (!gtmContainerId || !/^GTM-[A-Z0-9]+$/.test(gtmContainerId)) return null
 
     const code = `
@@ -28,7 +30,7 @@ j.src='https://www.googletagmanager.com/gtm.js?id='+i;f.parentNode.insertBefore(
 })(window,document,'script','dataLayer',${JSON.stringify(gtmContainerId)});
 `
     return (
-        <Script id="gtm-consent-loader" strategy="afterInteractive">
+        <Script id="gtm-consent-loader" strategy="afterInteractive" nonce={nonce ?? undefined}>
             {code}
         </Script>
     )

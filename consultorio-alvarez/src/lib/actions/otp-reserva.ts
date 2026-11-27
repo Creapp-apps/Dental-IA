@@ -6,11 +6,13 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { getWhatsAppCredentialsForTenant } from '@/lib/whatsapp'
 import { buscarPacientePorDniInterno } from '@/lib/pacientes-lookup'
 import { enviarOtpWhatsApp, enviarOtpEmail } from '@/lib/otp/otp-envio'
+import { verificarTurnstile } from '@/lib/security/turnstile'
 import {
     generarCodigoOtp,
     hashCodigo,
     elegirCanal,
     permitirSolicitud,
+    intentosVentanaSuperado,
     evaluarVerificacion,
     OTP_TTL_MS,
     OTP_MAX_INTENTOS,
@@ -54,7 +56,11 @@ async function getRequestIp(): Promise<string | null> {
  * Solicita el envío de un OTP para un DNI. Responde SIEMPRE { ok: true } genérico,
  * exista o no el paciente y se haya podido entregar o no (anti-enumeración).
  */
-export async function solicitarOtpReserva(tenantSlug: string, dni: string): Promise<{ ok: true }> {
+export async function solicitarOtpReserva(
+    tenantSlug: string,
+    dni: string,
+    captchaToken?: string | null
+): Promise<{ ok: true }> {
     const generico = { ok: true } as const
     try {
         const limpio = (dni || '').replace(/\D/g, '')
@@ -65,6 +71,14 @@ export async function solicitarOtpReserva(tenantSlug: string, dni: string): Prom
 
         const supabase = createAdminClient()
         const ip = await getRequestIp()
+
+        // Captcha anti-bot (finding #6). Fail-open: sin secret no bloquea. En
+        // fallo cae al mismo { ok:true } genérico (anti-enumeración): el bot no
+        // distingue éxito de rechazo y no se envía ningún OTP.
+        if (!(await verificarTurnstile(captchaToken, ip))) {
+            return generico
+        }
+
         const desde = new Date(Date.now() - OTP_VENTANA_MS).toISOString()
 
         // Rate-limit por (tenant, dni) y por IP dentro de la ventana.
@@ -166,6 +180,24 @@ export async function verificarOtpReserva(
         if (!tenant || !limpio || !code) return { ok: false, motivo: 'invalido' }
 
         const supabase = createAdminClient()
+
+        // Lockout acumulado por (tenant, dni) en la ventana. El contador vive por
+        // fila, pero solicitarOtpReserva inserta una fila nueva (intentos=0) en cada
+        // resend: mirar sólo la última fila dejaba resetear el bloqueo pidiendo otro
+        // código. Sumamos los intentos de todas las filas de la ventana para que el
+        // resend no devuelva presupuesto de adivinación.
+        const desdeVentana = new Date(Date.now() - OTP_VENTANA_MS).toISOString()
+        const { data: filasVentana } = await supabase
+            .from('otp_reserva')
+            .select('intentos')
+            .eq('tenant_id', tenant.id)
+            .eq('dni', limpio)
+            .gte('created_at', desdeVentana)
+        const intentosVentana = (filasVentana ?? []).reduce((acc, r) => acc + (r.intentos ?? 0), 0)
+        if (intentosVentanaSuperado(intentosVentana)) {
+            return { ok: false, motivo: 'bloqueado' }
+        }
+
         const { data: fila } = await supabase
             .from('otp_reserva')
             .select('id, code_hash, salt, expires_at, intentos, max_intentos, consumed_at, paciente_id')

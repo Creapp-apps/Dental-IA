@@ -6,6 +6,7 @@ import {
     estaExpirado,
     elegirCanal,
     permitirSolicitud,
+    intentosVentanaSuperado,
     evaluarVerificacion,
     OTP_LARGO,
     OTP_MAX_INTENTOS,
@@ -83,6 +84,24 @@ describe('permitirSolicitud (rate-limit)', () => {
     it('bloquea al alcanzar o superar el máximo', () => {
         expect(permitirSolicitud(3, 3)).toBe(false)
         expect(permitirSolicitud(4, 3)).toBe(false)
+    })
+})
+
+describe('intentosVentanaSuperado (lockout acumulado, anti-reset por resend)', () => {
+    it('permite mientras la suma de intentos en la ventana no llega al máximo', () => {
+        expect(intentosVentanaSuperado(0)).toBe(false)
+        expect(intentosVentanaSuperado(OTP_MAX_INTENTOS - 1)).toBe(false)
+    })
+    it('bloquea al alcanzar o superar el máximo acumulado', () => {
+        expect(intentosVentanaSuperado(OTP_MAX_INTENTOS)).toBe(true)
+        expect(intentosVentanaSuperado(OTP_MAX_INTENTOS + 3)).toBe(true)
+    })
+    it('un resend NO resetea: 5 fallos en fila A + 0 en fila B siguen bloqueando', () => {
+        // Antes del fix se miraba sólo la última fila (0 intentos) => desbloqueado.
+        // Ahora se suma la ventana: 5 (fila A) + 0 (fila B, el resend) = 5 => bloqueado.
+        const intentosFilaA = OTP_MAX_INTENTOS
+        const intentosFilaB = 0
+        expect(intentosVentanaSuperado(intentosFilaA + intentosFilaB)).toBe(true)
     })
 })
 

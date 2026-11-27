@@ -5,6 +5,7 @@ import dynamic from 'next/dynamic'
 import { AlertCircle, Eye, EyeOff, ArrowRight, Loader2 } from 'lucide-react'
 import { AnimatePresence } from 'framer-motion'
 import { loginAction } from '@/lib/actions/auth'
+import { TurnstileWidget } from '@/components/security/TurnstileWidget'
 import { hexToHsl } from '@/lib/theme'
 import { LoginCinematicLoader } from '@/components/auth/LoginCinematicLoader'
 
@@ -378,6 +379,10 @@ export default function LoginClient({
                                     Recordar mi email
                                 </span>
                             </label>
+
+                            {/* Captcha anti-bot (finding #6). Sólo aparece si hay site key;
+                                inyecta el hidden input cf-turnstile-response en este form. */}
+                            <TurnstileWidget className="pt-1" theme="dark" />
 
                             {/* Submit */}
                             <div className="pt-2">

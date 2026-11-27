@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /$
+Allow: /reservar
+Disallow: /admin
+Disallow: /superadmin
+Disallow: /portal
+Disallow: /api/

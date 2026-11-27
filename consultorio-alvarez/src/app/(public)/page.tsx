@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import { headers } from 'next/headers'
+import { notFound } from 'next/navigation'
 import { resolveTenant } from '@/lib/tenant'
 import { getLandingConfigPublica } from '@/lib/actions/landing'
 import { getProfesionalesPublicos, getObrasSocialesPublicas } from '@/lib/actions/reservas'
@@ -57,6 +58,14 @@ export default async function LandingPage(props: {
     const headersList = await headers()
     const rawHost = headersList.get('x-tenant-host') || headersList.get('host')
     const tenant = await resolveTenant(searchParams?.slug || rawHost)
+
+    // Finding #8 (opción segura): si vino un ?slug= explícito y no existe, es 404
+    // REAL, no soft-200. Mata el oráculo de enumeración y el soft-404 de SEO.
+    // Sólo afecta al slug explícito: los consultorios productivos resuelven por
+    // host, así que esto nunca los puede tirar abajo por un lag de custom_domain.
+    if (!tenant && searchParams?.slug) {
+        notFound()
+    }
 
     // Si NO se resolvió ningún tenant (estamos en el dominio raíz SaaS ej. dental-ia.com o Vercel sin slug):
     if (!tenant) {

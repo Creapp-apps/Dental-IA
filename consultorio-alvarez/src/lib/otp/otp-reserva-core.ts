@@ -44,6 +44,20 @@ export function permitirSolicitud(solicitudesEnVentana: number, max: number = OT
     return solicitudesEnVentana < max
 }
 
+/**
+ * Lockout acumulado: el cupo de intentos fallidos es por (tenant, dni) dentro de
+ * la ventana, NO por fila de OTP. Un resend crea una fila nueva con intentos=0,
+ * así que mirar sólo la última fila permitía resetear el bloqueo pidiendo otro
+ * código. Sumando los intentos de todas las filas de la ventana, el resend ya no
+ * devuelve presupuesto de adivinación. (fix lockout reseteable)
+ */
+export function intentosVentanaSuperado(
+    intentosEnVentana: number,
+    max: number = OTP_MAX_INTENTOS
+): boolean {
+    return intentosEnVentana >= max
+}
+
 export interface FilaOtp {
     codeHash: string
     salt: string

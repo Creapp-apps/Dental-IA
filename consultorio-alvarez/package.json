@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "vitest run"
+    "test": "vitest run",
+    "verify:build-leak": "node scripts/check-build-leak.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.3.0",

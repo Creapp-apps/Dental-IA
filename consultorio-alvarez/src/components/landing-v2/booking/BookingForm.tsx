@@ -20,6 +20,7 @@ import {
     getReservaEligeProfesional,
 } from '@/lib/actions/reservas'
 import { solicitarOtpReserva, verificarOtpReserva } from '@/lib/actions/otp-reserva'
+import { TurnstileWidget } from '@/components/security/TurnstileWidget'
 import { crearPreferenciaPagoSenia } from '@/lib/actions/mercadopago'
 import {
     Check,
@@ -668,6 +669,7 @@ function StepPatientData({
     const [otpEnviado, setOtpEnviado] = useState(false)
     const [codigo, setCodigo] = useState('')
     const [verificando, setVerificando] = useState(false)
+    const [captchaToken, setCaptchaToken] = useState('')
 
     const inputClass =
         'w-full rounded-lg border border-gray-200 bg-white px-3.5 py-2.5 text-sm text-gray-800 outline-none transition-all placeholder:text-gray-400 focus:shadow-sm'
@@ -690,7 +692,7 @@ function StepPatientData({
         onChange('pacienteExistenteId', '')
 
         try {
-            await solicitarOtpReserva(slug, cleanDni)
+            await solicitarOtpReserva(slug, cleanDni, captchaToken)
             setOtpEnviado(true)
         } catch (err) {
             setErrorBusqueda('Ocurrió un error al enviar el código. Reintentá.')
@@ -970,6 +972,9 @@ function StepPatientData({
                                 )}
                             </button>
                         </div>
+
+                        {/* Captcha anti-bot (finding #6). Sólo aparece si hay site key configurada. */}
+                        {!otpEnviado && <TurnstileWidget onToken={setCaptchaToken} theme="dark" />}
 
                         {/* Paso 2: ingreso del código OTP (sólo tras enviarlo y antes de verificar) */}
                         {otpEnviado && !pacienteEncontrado && (

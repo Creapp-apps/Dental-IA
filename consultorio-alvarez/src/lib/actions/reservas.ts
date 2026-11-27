@@ -33,6 +33,20 @@ export async function getReservaEligeProfesional(tenantSlug: string): Promise<bo
     return (tenant as any)?.reserva_web_elige_profesional !== false
 }
 
+/**
+ * Reescribe las fotos de profesionales a un proxy same-origin (/api/foto/<id>)
+ * para no filtrar el UUID del tenant ni el path del Storage de Supabase en el
+ * HTML público (finding #7). El id ya es público; la URL del proxy no agrega
+ * exposición. Si el profesional no tiene foto, ambos campos quedan null.
+ */
+function conFotosProxy<T extends { id: string }>(profs: T[]): T[] {
+    return profs.map((p) => {
+        const row = p as T & { avatar_url?: string | null; foto_url?: string | null }
+        const tieneFoto = !!(row.avatar_url || row.foto_url)
+        return { ...row, avatar_url: tieneFoto ? `/api/foto/${row.id}` : null, foto_url: null }
+    })
+}
+
 export async function getProfesionalesPublicos(tenantSlug: string, fecha?: string, hora?: string) {
     const supabase = createAdminClient()
     const tenant = await getTenantBySlug(tenantSlug)
@@ -84,7 +98,7 @@ export async function getProfesionalesPublicos(tenantSlug: string, fecha?: strin
     })
 
     // If no date/time provided, return active professionals with working hours
-    if (!fecha || !hora) return availableProfs
+    if (!fecha || !hora) return conFotosProxy(availableProfs)
 
     // Parse date for day-of-week check
     const [y, m, d] = fecha.split('-').map(Number)
@@ -142,10 +156,10 @@ export async function getProfesionalesPublicos(tenantSlug: string, fecha?: strin
 
     // Descarta profesionales ocupados en este slot (global si el sillón es
     // compartido) o que no tienen este horario web.
-    return availableProfs.filter(p =>
+    return conFotosProxy(availableProfs.filter(p =>
         !slotColisiona(turnosRangos, slotStartMs, slotEndMs, p.id, sillonCompartido) &&
         checkProfHasSlot(p.id, hora)
-    )
+    ))
 }
 
 export async function getObrasSocialesPublicas(tenantSlug: string) {
@@ -856,7 +870,9 @@ export async function getConfiguracionSeniaPublica(tenantSlug: string) {
     try {
         const supabase = createAdminClient()
         const tenant = await getTenantBySlug(tenantSlug)
-        if (!tenant) return { success: false, requiereSenia: false, montoSenia: 0, clinicaNombre: 'Consultorio', tenantId: '' }
+        // No se devuelve tenantId: es un identificador interno que el cliente no usa
+        // y su presencia servía de oráculo (UUID real vs '' para slug inexistente).
+        if (!tenant) return { success: false, requiereSenia: false, montoSenia: 0, clinicaNombre: 'Consultorio' }
 
         const { data: mpIntegracion } = await supabase
             .from('tenant_integrations')
@@ -874,11 +890,10 @@ export async function getConfiguracionSeniaPublica(tenantSlug: string) {
             requiereSenia,
             montoSenia,
             clinicaNombre: tenant.nombre,
-            tenantId: tenant.id
         }
     } catch (err) {
         console.error('Error al obtener configuración de seña pública:', err)
-        return { success: false, requiereSenia: false, montoSenia: 0, clinicaNombre: 'Consultorio', tenantId: '' }
+        return { success: false, requiereSenia: false, montoSenia: 0, clinicaNombre: 'Consultorio' }
     }
 }
 

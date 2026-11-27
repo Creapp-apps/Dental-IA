@@ -1,0 +1,6 @@
+# RFC 9116 — canal de reporte de vulnerabilidades
+# IMPORTANTE: 'Contact' y 'Expires' deben apuntar a una casilla REAL que leas.
+# Cambiá el mailto por una dirección que recibas (puede ser Gmail u otro dominio).
+Contact: mailto:seguridad@dentalia.com.ar
+Expires: 2027-11-27T00:00:00.000Z
+Preferred-Languages: es, en
