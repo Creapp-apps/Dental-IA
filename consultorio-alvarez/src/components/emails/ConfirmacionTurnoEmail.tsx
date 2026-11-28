@@ -34,7 +34,7 @@ export const ConfirmacionTurnoEmail = ({
                 <Container style={container}>
                     <Section style={header}>
                         <img
-                            src="https://fnrahivsztbwjmvpveae.supabase.co/storage/v1/object/public/tenant_assets/alvarez/logo.png"
+                            src="https://dentalva.ar/LOGO-ALVAREZ-AZUL.png"
                             width="200"
                             alt="Consultorio Alvarez"
                             style={logo}

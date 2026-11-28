@@ -1369,7 +1369,7 @@ export function AgendaView({
                 </head>
                 <body>
                     <div class="text-center">
-                        <img src="${window.location.origin}/LOGO-ALVAREZ.png" alt="Logo" class="ticket-logo" />
+                        <img src="${window.location.origin}/LOGO-ALVAREZ-AZUL.png" alt="Logo" class="ticket-logo" />
                         <div class="header">CONSULTORIO ALVAREZ</div>
                         <div class="subtitle">Odontología Integral</div>
                     </div>

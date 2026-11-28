@@ -2,8 +2,8 @@ import { MetadataRoute } from 'next'
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: 'Consultorio Alvarez - Clinica Virtual',
-    short_name: 'Consultorio Alvarez',
+    name: 'Dentalva - Clínica Virtual',
+    short_name: 'Dentalva',
     description: 'Plataforma integral de gestión para consultorios odontológicos',
     start_url: '/admin',
     scope: '/',
