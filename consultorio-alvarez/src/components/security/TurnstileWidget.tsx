@@ -3,6 +3,7 @@
 import { useEffect, useRef } from 'react'
 import Script from 'next/script'
 import { useNonce } from '@/components/providers/NonceProvider'
+import { cn } from '@/lib/utils'
 
 const SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY
 
@@ -15,6 +16,7 @@ type TurnstileApi = {
             'error-callback'?: () => void
             'expired-callback'?: () => void
             theme?: 'light' | 'dark' | 'auto'
+            size?: 'normal' | 'flexible' | 'compact'
         }
     ) => string
     remove: (id: string) => void
@@ -33,10 +35,12 @@ export function TurnstileWidget({
     onToken,
     className,
     theme = 'auto',
+    size = 'flexible',
 }: {
     onToken?: (token: string) => void
     className?: string
     theme?: 'light' | 'dark' | 'auto'
+    size?: 'normal' | 'flexible' | 'compact'
 }) {
     const nonce = useNonce()
     const ref = useRef<HTMLDivElement>(null)
@@ -53,6 +57,7 @@ export function TurnstileWidget({
             widgetId.current = ts.render(ref.current, {
                 sitekey: SITE_KEY,
                 theme,
+                size,
                 callback: (token: string) => onToken?.(token),
                 'error-callback': () => onToken?.(''),
                 'expired-callback': () => onToken?.(''),
@@ -74,7 +79,7 @@ export function TurnstileWidget({
             cancelado = true
             if (timer) clearInterval(timer)
         }
-    }, [onToken, theme])
+    }, [onToken, theme, size])
 
     if (!SITE_KEY) return null
 
@@ -85,7 +90,9 @@ export function TurnstileWidget({
                 strategy="afterInteractive"
                 nonce={nonce ?? undefined}
             />
-            <div ref={ref} className={className} />
+            <div className={cn('flex w-full justify-center', className)}>
+                <div ref={ref} className="w-full" />
+            </div>
         </>
     )
 }
