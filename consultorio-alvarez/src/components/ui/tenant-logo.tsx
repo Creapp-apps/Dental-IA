@@ -33,7 +33,7 @@ export function TenantLogo({
                 src={config.image_url}
                 alt="Logo"
                 style={{ height: `${heightPx}px`, maxWidth: '100%', width: 'auto' }}
-                className={cn("object-contain dark:drop-shadow-none drop-shadow-[0_1px_3px_rgba(0,0,0,0.45)] transition-all shrink-0", className)}
+                className={cn("object-contain dark:drop-shadow-none drop-shadow-[0_1px_3px_rgba(0,0,0,0.45)] transition-all shrink-0", forceWhite && "brightness-0 invert", "dark:brightness-0 dark:invert", className)}
             />
         )
     }
