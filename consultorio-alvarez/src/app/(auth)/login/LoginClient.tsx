@@ -75,6 +75,16 @@ export default function LoginClient({
     // Diferencia de tono respecto al azul nativo del icono (#2563eb -> hue 221°)
     const hueDelta = (h - 221) % 360
 
+    // El login es una superficie oscura: usamos el logo de marca en versión
+    // clara/transparente (flota, sin recuadro). Para Dentalva es el isotipo
+    // blanco de /LOGO-ALVAREZ.png (mismo asset que el loader cinematográfico).
+    // `config.logo_url`/`tenant.logo_url` apuntan al tile navy (favicon/PWA),
+    // que sobre fondo oscuro se veía como caja; por eso no lo usamos acá.
+    const loginLogoSrc = slug === 'alvarez'
+        ? '/LOGO-ALVAREZ.png'
+        : (logoUrl || '/LOGO-DENTAL.png')
+    const loginLogoIsBrand = slug === 'alvarez' || !!logoUrl
+
     return (
         <div 
             className="relative min-h-screen flex items-center justify-center overflow-hidden transition-colors duration-500"
@@ -141,12 +151,12 @@ export default function LoginClient({
                             }}
                         />
                         <img
-                            src={logoUrl || "/LOGO-DENTAL.png"}
+                            src={loginLogoSrc}
                             alt={tenantNombre || "Dental-IA"}
                             className="relative h-16 w-auto object-contain transition-all duration-300"
                             style={{
-                                filter: logoUrl 
-                                    ? `drop-shadow(0 0 16px ${colorPrimary}40)` 
+                                filter: loginLogoIsBrand
+                                    ? `drop-shadow(0 0 16px ${colorPrimary}40)`
                                     : `hue-rotate(${hueDelta}deg) drop-shadow(0 0 20px ${colorPrimary}66)`
                             }}
                         />
