@@ -1,6 +1,7 @@
 'use client'
 
-import { useState, useTransition } from 'react'
+import { useState, useTransition, useEffect } from 'react'
+import { createPortal } from 'react-dom'
 import { Palmtree, Save, Eye, X, Trash } from 'lucide-react'
 import { GlassButton } from '@/components/ui/glass-button'
 import { Input } from '@/components/ui/input'
@@ -42,6 +43,14 @@ export function RecesoSection({ tenant }: { tenant: RecesoTenant }) {
     const [titulo, setTitulo] = useState(tenant.receso_titulo ?? '')
     const [mensaje, setMensaje] = useState(tenant.receso_mensaje ?? '')
     const [preview, setPreview] = useState(false)
+
+    // Bloquea el scroll del fondo mientras la vista previa está abierta.
+    useEffect(() => {
+        if (!preview) return
+        const prev = document.body.style.overflow
+        document.body.style.overflow = 'hidden'
+        return () => { document.body.style.overflow = prev }
+    }, [preview])
 
     const estado = desde && hasta
         ? `Cerrado del ${corto(desde)} al ${corto(hasta)} — reabre ${diaSiguiente(hasta)}`
@@ -129,8 +138,8 @@ export function RecesoSection({ tenant }: { tenant: RecesoTenant }) {
                 <GlassButton onClick={guardar} loading={isPending}><Save className="h-4 w-4 mr-2" />Guardar receso</GlassButton>
             </div>
 
-            {preview && (
-                <div className="fixed inset-0 z-[100] overflow-auto bg-black" role="dialog" aria-label="Vista previa del receso">
+            {preview && typeof document !== 'undefined' && createPortal(
+                <div className="fixed inset-0 z-[100] overflow-auto bg-[#113569]" role="dialog" aria-label="Vista previa del receso">
                     <button
                         type="button"
                         onClick={() => setPreview(false)}
@@ -145,7 +154,8 @@ export function RecesoSection({ tenant }: { tenant: RecesoTenant }) {
                         hasta={hasta || null}
                         logoUrl={tenant.logo_url ?? null}
                     />
-                </div>
+                </div>,
+                document.body
             )}
         </div>
     )
