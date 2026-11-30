@@ -52,7 +52,7 @@ export function RecesoSection({ tenant }: { tenant: RecesoTenant }) {
         return null
     }
 
-    function persistir(valores: { desde: string; hasta: string }, okMsg: string) {
+    function persistir(valores: { desde: string; hasta: string }, okMsg: string, onOk?: () => void) {
         startTransition(async () => {
             const r = await actualizarTenant({
                 receso_desde: valores.desde || null,
@@ -60,7 +60,12 @@ export function RecesoSection({ tenant }: { tenant: RecesoTenant }) {
                 receso_titulo: titulo.trim() || null,
                 receso_mensaje: mensaje.trim() || null,
             })
-            r.error ? glassAlert.error({ title: 'Error', description: r.error }) : glassAlert.success({ title: okMsg })
+            if (r.error) {
+                glassAlert.error({ title: 'Error', description: r.error })
+                return
+            }
+            onOk?.()
+            glassAlert.success({ title: okMsg })
         })
     }
 
@@ -74,9 +79,10 @@ export function RecesoSection({ tenant }: { tenant: RecesoTenant }) {
     }
 
     function quitar() {
-        setDesde('')
-        setHasta('')
-        persistir({ desde: '', hasta: '' }, 'Receso quitado')
+        persistir({ desde: '', hasta: '' }, 'Receso quitado', () => {
+            setDesde('')
+            setHasta('')
+        })
     }
 
     return (
@@ -118,7 +124,7 @@ export function RecesoSection({ tenant }: { tenant: RecesoTenant }) {
 
             <div className="flex flex-wrap justify-end gap-2 pt-2 border-t border-border/40">
                 <GlassButton variant="outline" onClick={() => setPreview(true)}><Eye className="h-4 w-4 mr-2" />Vista previa</GlassButton>
-                <GlassButton variant="outline" onClick={quitar} disabled={isPending || (!desde && !hasta && !tenant.receso_desde)}><Trash className="h-4 w-4 mr-2" />Quitar receso</GlassButton>
+                <GlassButton variant="outline" onClick={quitar} disabled={isPending || (!desde && !hasta)}><Trash className="h-4 w-4 mr-2" />Quitar receso</GlassButton>
                 <GlassButton onClick={guardar} loading={isPending}><Save className="h-4 w-4 mr-2" />Guardar receso</GlassButton>
             </div>
 

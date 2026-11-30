@@ -23,7 +23,8 @@ export async function getRecesoByTenantId(tenantId: string): Promise<RecesoTenan
             titulo: row?.receso_titulo ?? null,
             mensaje: row?.receso_mensaje ?? null,
         }
-    } catch {
+    } catch (err) {
+        console.error('[receso] getRecesoByTenantId falló:', err)
         return { desde: null, hasta: null, titulo: null, mensaje: null }
     }
 }
