@@ -1365,9 +1365,39 @@ export function AgendaView({
                             font-weight: bold;
                             font-size: 13px;
                         }
+                        .no-print {
+                            text-align: center;
+                            margin-bottom: 12px;
+                        }
+                        .btn-print, .btn-close {
+                            font-family: Arial, Helvetica, sans-serif;
+                            font-size: 13px;
+                            font-weight: bold;
+                            border: none;
+                            border-radius: 6px;
+                            padding: 9px 14px;
+                            margin: 2px;
+                            cursor: pointer;
+                        }
+                        .btn-print {
+                            background: #113569;
+                            color: #fff;
+                        }
+                        .btn-close {
+                            background: #e5e7eb;
+                            color: #111;
+                        }
+                        @media print {
+                            .no-print { display: none !important; }
+                            body { padding-top: 8px; }
+                        }
                     </style>
                 </head>
                 <body>
+                    <div class="no-print">
+                        <button class="btn-print" onclick="window.print()">🖨 Imprimir</button>
+                        <button class="btn-close" onclick="window.close()">Cerrar</button>
+                    </div>
                     <div class="text-center">
                         <img src="${window.location.origin}/LOGO-ALVAREZ-AZUL.png" alt="Logo" class="ticket-logo" />
                         <div class="header">CONSULTORIO ALVAREZ</div>
@@ -1435,7 +1465,6 @@ export function AgendaView({
                         window.onload = function() {
                             setTimeout(function() {
                                 window.print();
-                                window.close();
                             }, 500);
                         }
                     </script>
