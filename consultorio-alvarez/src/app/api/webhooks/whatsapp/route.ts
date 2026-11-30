@@ -16,7 +16,7 @@ import {
     agendarTurnoGuardiaWhatsApp
 } from '@/lib/whatsapp-guardia'
 import { procesarMensajeAutonomo, enviarTextoWhatsApp, enviarBotonesWhatsApp } from '@/lib/whatsapp-auto-flow'
-import { enReceso, hoyEnAR } from '@/lib/receso/receso-core'
+import { enReceso, hoyEnAR, fechaReaperturaAR } from '@/lib/receso/receso-core'
 import { getRecesoByTenantId } from '@/lib/receso/receso-db'
 import { debeEstampar, MOTIVOS, type Prioridad } from '@/lib/mensajes/triage'
 
@@ -427,7 +427,9 @@ export async function POST(request: NextRequest) {
             }
             const waCredsReceso = await getWhatsAppCredentialsForTenant(tenantId)
             if (waCredsReceso) {
-                const msgReceso = recesoCfg.mensaje?.trim() || 'Estamos en receso. Volvemos pronto. ¡Gracias!'
+                const baseReceso = recesoCfg.mensaje?.trim() || 'Estamos en receso. Volvemos pronto. ¡Gracias!'
+                const fechaVuelta = fechaReaperturaAR(recesoCfg.hasta)
+                const msgReceso = fechaVuelta ? `${baseReceso} Volvemos el ${fechaVuelta}.` : baseReceso
                 await enviarTextoWhatsApp(waCredsReceso, cleanPhone, msgReceso,
                     conversacionId ? { tenantId, conversacionId, accion: 'receso_auto_respuesta' } : undefined
                 )
@@ -965,7 +967,6 @@ export async function POST(request: NextRequest) {
             }
 
             const waCreds = await getWhatsAppCredentialsForTenant(tenantId)
-
 
             // Triage no-degradante: estos handlers de botón corren ANTES del early-return
             // de HUMANO_PENDIENTE, así que pueden ejecutarse sobre un pendiente ya activo.
