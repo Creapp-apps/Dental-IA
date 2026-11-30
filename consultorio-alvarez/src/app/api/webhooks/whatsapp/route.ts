@@ -16,6 +16,8 @@ import {
     agendarTurnoGuardiaWhatsApp
 } from '@/lib/whatsapp-guardia'
 import { procesarMensajeAutonomo, enviarTextoWhatsApp, enviarBotonesWhatsApp } from '@/lib/whatsapp-auto-flow'
+import { enReceso, hoyEnAR } from '@/lib/receso/receso-core'
+import { getRecesoByTenantId } from '@/lib/receso/receso-db'
 import { debeEstampar, MOTIVOS, type Prioridad } from '@/lib/mensajes/triage'
 
 
@@ -944,6 +946,21 @@ export async function POST(request: NextRequest) {
             }
 
             const waCreds = await getWhatsAppCredentialsForTenant(tenantId)
+
+            // ── RECESO DEL CONSULTORIO: apaga TODO el bot (reservas CinthIA + guardia) ──
+            // Debe quedar antes de cualquier dispatch a procesarMensajeAutonomo y a los
+            // handlers de whatsapp-guardia. Responde un aviso y corta.
+            const recesoCfg = await getRecesoByTenantId(tenantId)
+            if (enReceso(recesoCfg, hoyEnAR())) {
+                console.log(`[WA WEBHOOK] Consultorio en receso. Bot apagado para ${cleanPhone}.`)
+                if (waCreds) {
+                    const msgReceso = recesoCfg.mensaje?.trim() || 'Estamos en receso. Volvemos pronto. ¡Gracias!'
+                    await enviarTextoWhatsApp(waCreds, cleanPhone, msgReceso,
+                        conversacionId ? { tenantId, conversacionId, accion: 'receso_auto_respuesta' } : undefined
+                    )
+                }
+                return NextResponse.json({ success: true, message: 'Receso: bot apagado' })
+            }
 
             // Triage no-degradante: estos handlers de botón corren ANTES del early-return
             // de HUMANO_PENDIENTE, así que pueden ejecutarse sobre un pendiente ya activo.
