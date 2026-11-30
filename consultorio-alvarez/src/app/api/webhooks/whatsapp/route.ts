@@ -416,6 +416,25 @@ export async function POST(request: NextRequest) {
             return NextResponse.json({ success: true, message: 'Non-actionable event, no reply' })
         }
 
+        // ── RECESO DEL CONSULTORIO: apagado TOTAL del bot ──
+        // Domina TODO camino accionable: confirmar/cancelar/reprogramar recordatorios,
+        // CinthIA (procesarMensajeAutonomo) y guardia. El mensaje ya quedó en el inbox.
+        const recesoCfg = await getRecesoByTenantId(tenantId)
+        if (enReceso(recesoCfg, hoyEnAR())) {
+            console.log(`[WA WEBHOOK] Consultorio en receso. Bot apagado para ${cleanPhone}.`)
+            if (estadoConversacion === 'HUMANO_ATENDIENDO') {
+                return NextResponse.json({ success: true, message: 'Receso: humano atendiendo, bot en silencio' })
+            }
+            const waCredsReceso = await getWhatsAppCredentialsForTenant(tenantId)
+            if (waCredsReceso) {
+                const msgReceso = recesoCfg.mensaje?.trim() || 'Estamos en receso. Volvemos pronto. ¡Gracias!'
+                await enviarTextoWhatsApp(waCredsReceso, cleanPhone, msgReceso,
+                    conversacionId ? { tenantId, conversacionId, accion: 'receso_auto_respuesta' } : undefined
+                )
+            }
+            return NextResponse.json({ success: true, message: 'Receso: bot apagado' })
+        }
+
         let turnoIdToUpdate = ''
         let respuestaPaciente: 'CONFIRMAR' | 'CANCELAR' | 'REPROGRAMAR' | null = null
 
@@ -947,20 +966,6 @@ export async function POST(request: NextRequest) {
 
             const waCreds = await getWhatsAppCredentialsForTenant(tenantId)
 
-            // ── RECESO DEL CONSULTORIO: apaga TODO el bot (reservas CinthIA + guardia) ──
-            // Debe quedar antes de cualquier dispatch a procesarMensajeAutonomo y a los
-            // handlers de whatsapp-guardia. Responde un aviso y corta.
-            const recesoCfg = await getRecesoByTenantId(tenantId)
-            if (enReceso(recesoCfg, hoyEnAR())) {
-                console.log(`[WA WEBHOOK] Consultorio en receso. Bot apagado para ${cleanPhone}.`)
-                if (waCreds) {
-                    const msgReceso = recesoCfg.mensaje?.trim() || 'Estamos en receso. Volvemos pronto. ¡Gracias!'
-                    await enviarTextoWhatsApp(waCreds, cleanPhone, msgReceso,
-                        conversacionId ? { tenantId, conversacionId, accion: 'receso_auto_respuesta' } : undefined
-                    )
-                }
-                return NextResponse.json({ success: true, message: 'Receso: bot apagado' })
-            }
 
             // Triage no-degradante: estos handlers de botón corren ANTES del early-return
             // de HUMANO_PENDIENTE, así que pueden ejecutarse sobre un pendiente ya activo.
