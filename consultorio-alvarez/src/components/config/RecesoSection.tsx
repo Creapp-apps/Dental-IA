@@ -4,6 +4,7 @@ import { useState, useTransition } from 'react'
 import { Palmtree, Save, Eye, X, Trash } from 'lucide-react'
 import { GlassButton } from '@/components/ui/glass-button'
 import { Input } from '@/components/ui/input'
+import { GlassDatePicker } from '@/components/ui/glass-date-picker'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { glassAlert } from '@/components/ui/glass-alert'
@@ -103,12 +104,12 @@ export function RecesoSection({ tenant }: { tenant: RecesoTenant }) {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                    <Label htmlFor="receso-desde" className="text-xs font-medium">Desde (primer día cerrado)</Label>
-                    <Input id="receso-desde" type="date" value={desde} onChange={e => setDesde(e.target.value)} />
+                    <Label className="text-xs font-medium">Desde (primer día cerrado)</Label>
+                    <GlassDatePicker fecha={desde} onChange={setDesde} placeholder="Elegí la fecha" />
                 </div>
                 <div className="space-y-1.5">
-                    <Label htmlFor="receso-hasta" className="text-xs font-medium">Hasta (último día cerrado)</Label>
-                    <Input id="receso-hasta" type="date" value={hasta} min={desde || undefined} onChange={e => setHasta(e.target.value)} />
+                    <Label className="text-xs font-medium">Hasta (último día cerrado)</Label>
+                    <GlassDatePicker fecha={hasta} onChange={setHasta} placeholder="Elegí la fecha" />
                 </div>
             </div>
 
