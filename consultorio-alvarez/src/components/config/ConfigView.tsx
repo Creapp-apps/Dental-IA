@@ -18,6 +18,7 @@ import {
 } from '@/lib/actions/config'
 import { glassAlert } from '@/components/ui/glass-alert'
 import { ConfirmModal } from '@/components/ui/confirm-modal'
+import { RecesoSection } from '@/components/config/RecesoSection'
 import { TabMiWeb } from '@/components/config/TabMiWeb'
 import { TabIntegraciones } from '@/components/config/TabIntegraciones'
 import type { LandingConfig } from '@/lib/types/landing'
@@ -211,7 +212,12 @@ export function ConfigView({ tenant, profesionales, obrasSociales, tiposTratamie
                         {tab === 'tratamientos' && <TabTratamientos tiposTratamiento={tiposTratamiento} />}
                         {tab === 'profesionales' && <TabProfesionales tenantId={tenant.id} profesionales={profesionales} horarios={tenant.horarios} onIrAHorarios={() => setTab('horarios')} router={router} />}
                         {tab === 'obras_sociales' && <TabObrasSociales obrasSociales={obrasSociales} />}
-                        {tab === 'horarios' && <TabHorarios horarios={tenant.horarios} profesionales={profesionales} />}
+                        {tab === 'horarios' && (
+                            <>
+                                <TabHorarios horarios={tenant.horarios} profesionales={profesionales} />
+                                <RecesoSection tenant={tenant} />
+                            </>
+                        )}
                         {tab === 'reservas_online' && <TabReservasOnline tenant={tenant} />}
                         {tab === 'sonidos' && <TabSonidos />}
                         {tab === 'pagos' && <TabPagos tenant={tenant} />}
