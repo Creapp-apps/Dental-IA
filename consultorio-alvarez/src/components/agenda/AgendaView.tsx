@@ -1395,8 +1395,8 @@ export function AgendaView({
                 </head>
                 <body>
                     <div class="no-print">
-                        <button class="btn-print" onclick="window.print()">🖨 Imprimir</button>
-                        <button class="btn-close" onclick="window.close()">Cerrar</button>
+                        <button class="btn-print" id="ticket-print">🖨 Imprimir</button>
+                        <button class="btn-close" id="ticket-close">Cerrar</button>
                     </div>
                     <div class="text-center">
                         <img src="${window.location.origin}/LOGO-ALVAREZ-AZUL.png" alt="Logo" class="ticket-logo" />
@@ -1458,21 +1458,31 @@ export function AgendaView({
                         • Tel. Particular: ${formatPhone(telefonoParticular)}<br>
                         • Domicilio: ${address}
                     </div>
-                    
-
-                    
-                    <script>
-                        window.onload = function() {
-                            setTimeout(function() {
-                                window.print();
-                            }, 500);
-                        }
-                    </script>
                 </body>
             </html>`;
 
         printWindow.document.write(ticketHtml);
         printWindow.document.close();
+
+        // Los handlers se cablean desde la ventana padre (NO inline): la CSP de
+        // producción (script-src con nonce + strict-dynamic, sin 'unsafe-inline')
+        // se hereda en el popup y bloquearía cualquier onclick o <script> inline.
+        // Este código corre en el contexto del padre, permitido por la CSP.
+        const imprimir = () => {
+            try { printWindow.focus(); } catch { /* noop */ }
+            printWindow.print();
+        };
+        const wire = () => {
+            printWindow.document.getElementById('ticket-print')?.addEventListener('click', imprimir);
+            printWindow.document.getElementById('ticket-close')?.addEventListener('click', () => printWindow.close());
+            // Intento de impresión automática al cargar (incluye el logo).
+            setTimeout(imprimir, 600);
+        };
+        if (printWindow.document.readyState === 'complete') {
+            wire();
+        } else {
+            printWindow.addEventListener('load', wire);
+        }
     };
 
     const turnosMobileFiltrados = useMemo(() => {
