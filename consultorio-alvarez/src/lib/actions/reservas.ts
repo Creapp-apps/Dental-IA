@@ -8,6 +8,7 @@ import { calcularSenia } from '@/lib/pagos/senia'
 import { construirFilaAtribucion } from '@/lib/marketing/fila-atribucion'
 import type { Atribucion } from '@/lib/marketing/atribucion'
 import { capHorizonte, horizonteMaximo, fechaEnLista, esquemaFechasAHorario, slotColisiona } from '@/lib/disponibilidad/disponibilidad-core'
+import { enReceso, hoyEnAR } from '@/lib/receso/receso-core'
 
 async function getTenantBySlug(slug: string) {
     const supabase = createAdminClient()
@@ -406,6 +407,9 @@ export async function crearReservaPublica(data: {
     const supabase = createAdminClient()
     const tenant = await getTenantBySlug(data.tenantSlug)
     if (!tenant) return { error: 'Consultorio no encontrado' }
+    if (enReceso({ desde: (tenant as any).receso_desde, hasta: (tenant as any).receso_hasta }, hoyEnAR())) {
+        return { error: 'El consultorio está en receso' }
+    }
 
     const sillonCompartido = (tenant as any).agenda_sillon_compartido === true
 
