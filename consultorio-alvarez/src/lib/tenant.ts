@@ -15,6 +15,10 @@ export interface TenantInfo {
     color_secundario?: string
     horarios?: any
     activo: boolean
+    receso_desde?: string | null
+    receso_hasta?: string | null
+    receso_titulo?: string | null
+    receso_mensaje?: string | null
 }
 
 /**
