@@ -196,7 +196,7 @@ export function LoginCinematicLoader({
                             />
                             {logoUrl && !imgError ? (
                                 <img
-                                    src={logoUrl}
+                                    src={/\/icon\.png(\?|$)/.test(logoUrl) ? "/dentalva-isotipo-blanco.png" : logoUrl}
                                     alt={tenantNombre || "Logo"}
                                     onError={() => setImgError(true)}
                                     className="relative max-h-16 max-w-[220px] w-auto object-contain drop-shadow-xl"

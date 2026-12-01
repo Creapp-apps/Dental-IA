@@ -42,6 +42,11 @@ function textoRango(desde?: string | null, hasta?: string | null): string | null
     return `Receso del ${fmt(d, corto)} al ${fmt(h, corto)}`
 }
 
+/** El logo del tenant es un tile navy opaco: usar isotipo blanco transparente sobre el fondo. */
+function logoSinTile(url: string): string {
+    return /\/icon\.png(\?|$)/.test(url) ? '/dentalva-isotipo-blanco.png' : url
+}
+
 export function RecesoScreen({ titulo, mensaje, desde, hasta, logoUrl }: RecesoScreenProps): ReactNode {
     const vuelta = textoVuelta(hasta)
     const rango = textoRango(desde, hasta)
@@ -127,7 +132,7 @@ export function RecesoScreen({ titulo, mensaje, desde, hasta, logoUrl }: RecesoS
             <div className="receso-blob b" aria-hidden="true" />
 
             <section className="receso-card">
-                {logoUrl ? <img src={logoUrl} alt="" className="receso-logo" /> : null}
+                {logoUrl ? <img src={logoSinTile(logoUrl)} alt="" className="receso-logo" /> : null}
                 {rango ? <span className="receso-pill">{rango}</span> : null}
                 <h1 className="receso-title">{titulo?.trim() || TITULO_DEFAULT}</h1>
                 <p className="receso-msg">{mensaje?.trim() || MENSAJE_DEFAULT}</p>
