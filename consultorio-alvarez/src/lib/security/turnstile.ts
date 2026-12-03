@@ -4,6 +4,9 @@ import {
     interpretarSiteverify,
 } from './turnstile-core'
 
+// Interruptor maestro del captcha.
+const CAPTCHA_ACTIVO = false
+
 /**
  * Verifica un token de Cloudflare Turnstile server-side (finding #6).
  *
@@ -21,6 +24,9 @@ export async function verificarTurnstile(
     token: string | null | undefined,
     ip?: string | null
 ): Promise<boolean> {
+    // Captcha DESACTIVADO globalmente (2026-12-03): fallaba en curadent.com.ar y
+    // arriesgaba bloquear logins/reservas. Para reactivar: poner en true.
+    if (!CAPTCHA_ACTIVO) return true
     const secret = process.env.TURNSTILE_SECRET_KEY
     if (!turnstileHabilitado(secret)) return true // captcha apagado
     if (!token) return false // habilitado pero sin resolver
