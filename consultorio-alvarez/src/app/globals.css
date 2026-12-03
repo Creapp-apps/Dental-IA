@@ -459,14 +459,29 @@
 .promo-backdrop { animation: promo-backdrop-in 0.3s ease-out both; will-change: opacity; }
 .promo-card {
   animation: promo-card-in 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
-  will-change: transform, opacity;
-  backface-visibility: hidden;
 }
 .promo-chip { position: relative; }
 .promo-chip::after {
   content: ''; position: absolute; inset: 0; border-radius: inherit;
   background: inherit; pointer-events: none; z-index: -1;
-  animation: promo-chip-ring 2.2s ease-out 0.9s infinite;
+  animation: promo-chip-ring 1.6s ease-out 0.9s 2;
+}
+/* Mientras la persona escribe, nada se mueve alrededor de los campos. */
+.promo-card:focus-within .promo-chip::after { animation: none; opacity: 0; }
+/* Modal con foto al costado (pantallas anchas): la altura sale de min(alto de pantalla,
+   660px, lo que deje el ancho disponible para foto + 380px de texto). El ancho de la foto
+   lo da su proporción (--r = ancho/alto), así queda entera y sin espacios vacíos. */
+/* Con el modal abierto la página de atrás queda congelada: sin blur de fondo (21 capas
+   con backdrop-filter que Chrome recalcula en cada cambio) ni animaciones infinitas.
+   Se nota poco porque el fondo está cubierto por el velo oscuro. */
+html.promo-abierto [class*="backdrop-blur"]:not(.promo-backdrop):not(.promo-card):not(.promo-card *) {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+html.promo-abierto .animate-pulse { animation: none !important; }
+@media (min-width: 768px) {
+  .promo-card-lado { height: min(90dvh, 660px, calc((min(95vw, 1100px) - 380px) / var(--r))); }
+  .promo-img-lado { height: 100%; aspect-ratio: var(--r); flex: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .promo-backdrop, .promo-card, .promo-chip::after { animation: none; }

@@ -23,6 +23,20 @@ export interface PromoModalProps {
 }
 
 const DEMORA_MS = 1500
+/** Relación ancho/alto a partir de la cual la imagen se muestra arriba (apaisada) en vez de al costado. */
+const RATIO_LADO_MAX = 1.15
+
+/** Carga y decodifica la imagen; devuelve su relación ancho/alto (o null si falla / tarda de más). */
+function cargarImagen(url: string): Promise<number | null> {
+    return new Promise(resolve => {
+        const img = new Image()
+        const fin = () => resolve(img.naturalWidth > 0 ? img.naturalWidth / img.naturalHeight : null)
+        img.src = url
+        if (typeof img.decode === 'function') img.decode().then(fin, fin)
+        else { img.onload = fin; img.onerror = fin }
+        setTimeout(fin, 4000) // tope: nunca bloquear el modal por una imagen lenta
+    })
+}
 const ACENTO = 'var(--landing-primary, #0d9488)'
 
 /**
@@ -41,6 +55,7 @@ export function PromoModal(props: PromoModalProps) {
     const [enviando, setEnviando] = useState(false)
     const [error, setError] = useState<string | null>(null)
     const [enviado, setEnviado] = useState(false)
+    const [ratio, setRatio] = useState<number | null>(null)
     const dialogRef = useRef<HTMLDivElement>(null)
 
     const enHome = preview || pathname === '/'
@@ -60,14 +75,7 @@ export function PromoModal(props: PromoModalProps) {
         }
 
         const imagenLista: Promise<void> = imagenUrl
-            ? new Promise<void>(resolve => {
-                  const img = new Image()
-                  img.src = imagenUrl
-                  const fin = () => resolve()
-                  if (typeof img.decode === 'function') img.decode().then(fin, fin)
-                  else { img.onload = fin; img.onerror = fin }
-                  setTimeout(fin, 4000) // tope: nunca bloquear el modal por una imagen lenta
-              })
+            ? cargarImagen(imagenUrl).then(r => { if (!cancelado) setRatio(r) })
             : Promise.resolve()
         const demora = new Promise<void>(resolve => setTimeout(resolve, DEMORA_MS))
 
@@ -82,6 +90,14 @@ export function PromoModal(props: PromoModalProps) {
         })
         return () => { cancelado = true }
     }, [preview, enHome, titulo, desde, hasta, imagenUrl])
+
+    // Vista previa del admin: no pasa por la precarga de arriba, así que mide la imagen acá.
+    useEffect(() => {
+        if (!preview || !imagenUrl) return
+        let cancelado = false
+        cargarImagen(imagenUrl).then(r => { if (!cancelado) setRatio(r) })
+        return () => { cancelado = true }
+    }, [preview, imagenUrl])
 
     function cerrar() {
         setAbierto(false)
@@ -98,12 +114,14 @@ export function PromoModal(props: PromoModalProps) {
         const prevGutter = root.style.scrollbarGutter
         root.style.scrollbarGutter = 'stable'
         root.style.overflow = 'hidden'
+        if (!preview) root.classList.add('promo-abierto') // congela blur y pulsos de la página de atrás
         dialogRef.current?.focus({ preventScroll: true })
         const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') cerrar() }
         window.addEventListener('keydown', onKey)
         return () => {
             root.style.overflow = prev
             root.style.scrollbarGutter = prevGutter
+            root.classList.remove('promo-abierto')
             window.removeEventListener('keydown', onKey)
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -137,6 +155,14 @@ export function PromoModal(props: PromoModalProps) {
     if (!abierto || !enHome) return null
 
     const rango = rangoPromoTexto(desde, hasta)
+    // Con imagen vertical o cuadrada y pantalla ancha: foto a la izquierda, texto a la derecha.
+    // La altura del modal sale del ancho disponible y de la proporción de la foto, así la
+    // imagen se ve entera (sin recorte) y no sobra espacio en blanco. Apaisada: arriba, entera.
+    const conImagen = !!imagenUrl && ratio !== null
+    const lado = conImagen && (ratio as number) < RATIO_LADO_MAX
+    const cardClase = lado
+        ? 'w-full max-w-md max-h-[92dvh] overflow-y-auto md:flex md:w-auto md:max-w-none md:max-h-none md:overflow-hidden promo-card-lado'
+        : `w-full ${conImagen && (ratio as number) >= 1.6 ? 'max-w-xl' : 'max-w-md'} max-h-[92dvh] overflow-y-auto`
 
     return (
         <div
@@ -150,7 +176,8 @@ export function PromoModal(props: PromoModalProps) {
                 role="dialog"
                 aria-modal="true"
                 aria-label={`Promoción: ${titulo}`}
-                className="promo-card relative w-full max-w-md max-h-[90dvh] overflow-y-auto rounded-3xl bg-white text-slate-900 shadow-2xl outline-none"
+                className={`promo-card relative rounded-3xl bg-white text-slate-900 shadow-2xl outline-none ${cardClase}`}
+                style={lado ? ({ '--r': ratio } as React.CSSProperties) : undefined}
             >
                 <button
                     type="button"
@@ -161,17 +188,23 @@ export function PromoModal(props: PromoModalProps) {
                     <X className="h-5 w-5" />
                 </button>
 
-                {/* Cabecera: imagen o franja de color */}
-                <div className="relative">
-                    {imagenUrl ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img src={imagenUrl} alt="" className="w-full aspect-[16/10] object-cover" loading="eager" decoding="async" />
-                    ) : (
-                        <div className="w-full h-28" style={{ background: `linear-gradient(135deg, ${ACENTO}, #0b1525)` }} />
-                    )}
-                </div>
+                {/* Cabecera: imagen entera (sin recorte) o franja de color */}
+                {conImagen ? (
+                    <div className={lado ? 'promo-img-lado' : ''}>
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                            src={imagenUrl as string}
+                            alt=""
+                            className={`block w-full h-auto ${lado ? 'md:h-full md:object-cover' : ''}`}
+                            loading="eager"
+                            decoding="async"
+                        />
+                    </div>
+                ) : (
+                    <div className="w-full h-28" style={{ background: `linear-gradient(135deg, ${ACENTO}, #0b1525)` }} />
+                )}
 
-                <div className="p-6 space-y-4">
+                <div className={`p-6 space-y-4 ${lado ? 'md:w-[380px] md:shrink-0 md:overflow-y-auto md:flex md:flex-col md:justify-center md:space-y-0 md:gap-4' : ''}`}>
                     <div className="flex flex-wrap items-center gap-2">
                         <span
                             className="promo-chip inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider text-white shadow-lg"

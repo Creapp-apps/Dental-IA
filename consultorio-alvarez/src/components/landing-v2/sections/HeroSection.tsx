@@ -89,6 +89,8 @@ export function HeroSection({ onBookingClick, config, clinicName, slug }: Props)
         let currentStep = 0
 
         const interval = setInterval(() => {
+            // Con el modal de la promo abierto el carrusel queda quieto (no repinta la página de atrás).
+            if (document.documentElement.classList.contains('promo-abierto')) return
             currentStep += 1
             const p = (currentStep / steps) * 100
             setProgress(p)
