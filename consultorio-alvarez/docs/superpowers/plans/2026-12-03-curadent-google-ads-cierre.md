@@ -105,3 +105,22 @@ Ya hecho: campaña vieja pausada, lead de prueba borrado, lista de exclusiones "
 ## Modelo comercial
 
 Gestión inicial $150.000 (única vez) + 30% del presupuesto de campañas por mes. La inversión en Google la paga el cliente directo a Google (100.000–150.000/mes); el 30% va aparte (≈ 30.000–45.000/mes).
+
+## Cierre de jornada 2026-12-03
+
+**Web (en `main`, commits ec48daf, 84533b0, 21e6085, 9cfb090):**
+- Modal de promo: precarga y decodifica la imagen antes de abrir; sin blur animado; animación sólo transform/opacity; bloqueo de scroll en `<html>` con scrollbar-gutter (sin salto de layout).
+- Modal con foto entera: vertical/cuadrada en pantalla ancha = foto a la izquierda + formulario a la derecha (altura sale de la proporción); apaisada = foto arriba entera.
+- Flickeo al escribir: con el modal abierto se congelan los backdrop-filter y pulsos infinitos de la página (clase `promo-abierto` en html) y el carrusel del hero pausa; anillo del chip 2 pasadas y se apaga con foco.
+- Hero: next/image (fotos del tenant de 2,5 MB → ~200 KB webp), sólo la 1ª con prioridad, sin zoom de 8 s sobre la máscara, barra de progreso por DOM (antes setState c/50 ms).
+
+**Google Ads / GTM:**
+- GTM v3 publicada (activador `solicitud_promo`), probado en vista previa. 4 conversiones medidas.
+- Dos borradores completos con recursos cargados: "Marca - Curadent" (1.000/día) y "Promo Navideña - Curadent" (3.500/día, fin 31/12/2026). Redes sólo Búsqueda, 10 km Presencia, IA Max apagado.
+- Recurso Promoción (cuenta) cargado, en revisión. Lista "Negativas Curadent" creada. Campaña inteligente vieja detenida. Lead de prueba borrado.
+
+**Pendiente (depende del cliente):** cargar saldo → Finalizar/Publicar → aplicar exclusiones sólo a Navideña → revisión de Google (≤1 día hábil).
+
+**Ideas para la próxima sesión:** rutina semanal de control (términos de búsqueda, negativas, leads `promo_leads` vs conversiones de Ads); cambiar el uploader del admin para redimensionar fotos a ~2000 px/webp; decidir si el modal sube por encima del aviso de cookies en celular; activar verificación en 2 pasos en la cuenta Google de Curadent.
+
+**Trampas aprendidas:** el dev server (Turbopack) a veces sirve CSS viejo tras editar globals.css → matar el server, `rm -rf .next/dev/cache` y reiniciar. Los tipos de recurso de Ads (vínculos, textos destacados, llamada) se cargan dentro de cada borrador en el paso de anuncios; la pantalla Recursos de la cuenta sólo ofrece "Promoción" mientras no haya campañas publicadas.
