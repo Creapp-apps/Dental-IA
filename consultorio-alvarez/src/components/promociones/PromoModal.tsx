@@ -143,7 +143,10 @@ export function PromoModal(props: PromoModalProps) {
                     ) : (
                         <div className="w-full h-28" style={{ background: `linear-gradient(135deg, ${ACENTO}, #0b1525)` }} />
                     )}
-                    <div className="absolute left-4 bottom-4 flex flex-wrap items-center gap-2">
+                </div>
+
+                <div className="p-6 space-y-4">
+                    <div className="flex flex-wrap items-center gap-2">
                         <span
                             className="promo-chip inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider text-white shadow-lg"
                             style={{ background: ACENTO }}
@@ -151,14 +154,11 @@ export function PromoModal(props: PromoModalProps) {
                             <Sparkles className="h-3.5 w-3.5" />Promo activa
                         </span>
                         {rango && (
-                            <span className="rounded-full bg-white/95 px-3 py-1 text-[11px] font-semibold text-slate-800 shadow">
+                            <span className="rounded-full bg-slate-100 px-3 py-1 text-[11px] font-semibold text-slate-700">
                                 {rango}
                             </span>
                         )}
                     </div>
-                </div>
-
-                <div className="p-6 space-y-4">
                     <h2 className="text-2xl font-extrabold leading-tight tracking-tight">{titulo}</h2>
                     {descripcion && <p className="text-sm text-slate-600 whitespace-pre-line">{descripcion}</p>}
 
