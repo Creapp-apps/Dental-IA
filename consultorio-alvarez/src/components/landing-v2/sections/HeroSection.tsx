@@ -7,6 +7,7 @@ import { MapPin, Phone, ChevronLeft, ChevronRight } from 'lucide-react'
 import type { LandingConfig } from '@/lib/types/landing'
 import { TenantLogo } from '@/components/ui/tenant-logo'
 import { motion, AnimatePresence } from 'framer-motion'
+import Image from 'next/image'
 import { pushEvento } from '@/lib/marketing/eventos'
 
 const SLIDES = [
@@ -61,7 +62,22 @@ export function HeroSection({ onBookingClick, config, clinicName, slug }: Props)
 
     const [currentSlide, setCurrentSlide] = useState(0)
     const [isHovered, setIsHovered] = useState(false)
-    const [progress, setProgress] = useState(0)
+    // La barra de progreso se escribe directo al DOM (transform): antes era un setState cada
+    // 50ms que re-renderizaba todo el hero 20 veces por segundo y animaba `width` (layout).
+    const barRefs = useRef<(HTMLDivElement | null)[]>([])
+    const slideRef = useRef(0)
+    const setProgress = (p: number) => {
+        barRefs.current.forEach((el, i) => {
+            if (!el) return
+            const v = i === slideRef.current ? p / 100 : i < slideRef.current ? 1 : 0
+            el.style.transform = `scaleX(${v})`
+        })
+    }
+    useEffect(() => {
+        slideRef.current = currentSlide
+        setProgress(0)
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [currentSlide])
 
     // Autoplay & progress bar effect
     useEffect(() => {
@@ -170,20 +186,26 @@ export function HeroSection({ onBookingClick, config, clinicName, slug }: Props)
                         maskImage: 'linear-gradient(to bottom, black 58%, transparent 96%)',
                     }}>
                     <div
-                        className="flex h-full w-full transition-transform duration-1000 ease-out"
+                        className="flex h-full w-full transition-transform duration-1000 ease-out will-change-transform"
                         style={{ transform: `translateX(-${currentSlide * 100}%)` }}
                     >
                         {slides.map((slide, idx) => (
                             <div key={idx} className="relative w-full h-full shrink-0 overflow-hidden">
-                                <img
+                                {/* next/image: redimensiona a ~ancho de pantalla y sirve webp. Las fotos del
+                                    tenant son de celular (4032x3024, ~2,5 MB c/u): antes bajaban 4 a la vez
+                                    sin reducir y trababan el scroll. Sólo la 1ª es prioritaria. */}
+                                <Image
                                     src={slide.image}
                                     alt={slide.title}
+                                    fill
+                                    sizes="100vw"
+                                    quality={75}
+                                    priority={idx === 0}
+                                    fetchPriority={idx === 0 ? 'high' : 'low'}
                                     style={{
                                         objectPosition: (slide as any).objectPosition || 'center 45%'
                                     }}
-                                    className={`w-full h-full object-cover transition-transform duration-[8000ms] ease-out ${
-                                        currentSlide === idx ? 'scale-105' : 'scale-100'
-                                    }`}
+                                    className="object-cover"
                                 />
                             </div>
                         ))}
@@ -286,11 +308,9 @@ export function HeroSection({ onBookingClick, config, clinicName, slug }: Props)
                     {slides.map((_, idx) => (
                         <div key={idx} className="h-full bg-slate-800/10 flex-1 overflow-hidden">
                             <div
-                                className="h-full bg-slate-800/60 transition-all duration-100 ease-linear"
-                                style={{
-                                    width: currentSlide === idx ? `${progress}%` : currentSlide > idx ? '100%' : '0%',
-                                    transition: progress === 0 && currentSlide === idx ? 'none' : undefined
-                                }}
+                                ref={el => { barRefs.current[idx] = el }}
+                                className="h-full w-full origin-left bg-slate-800/60 will-change-transform"
+                                style={{ transform: 'scaleX(0)' }}
                             />
                         </div>
                     ))}

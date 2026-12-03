@@ -447,18 +447,27 @@
   from { opacity: 0; }
   to { opacity: 1; }
 }
+/* Sólo transform + opacity (compositor): sin blur animado, sin rotación, sin box-shadow animado. */
 @keyframes promo-card-in {
-  0% { opacity: 0; transform: translateY(72px) scale(0.92) rotate(-1.5deg); }
-  60% { opacity: 1; transform: translateY(-8px) scale(1.01) rotate(0.3deg); }
-  100% { opacity: 1; transform: translateY(0) scale(1) rotate(0deg); }
+  0% { opacity: 0; transform: translate3d(0, 28px, 0) scale(0.95); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
 }
-@keyframes promo-chip-pulse {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.55); }
-  50% { box-shadow: 0 0 0 8px rgba(255, 255, 255, 0); }
+@keyframes promo-chip-ring {
+  0% { opacity: 0.55; transform: scale(1); }
+  70%, 100% { opacity: 0; transform: scale(1.5); }
 }
-.promo-backdrop { animation: promo-backdrop-in 0.35s ease-out both; }
-.promo-card { animation: promo-card-in 0.7s cubic-bezier(0.22, 1, 0.36, 1) 0.05s both; }
-.promo-chip { animation: promo-chip-pulse 2.2s ease-out 0.8s infinite; }
+.promo-backdrop { animation: promo-backdrop-in 0.3s ease-out both; will-change: opacity; }
+.promo-card {
+  animation: promo-card-in 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: transform, opacity;
+  backface-visibility: hidden;
+}
+.promo-chip { position: relative; }
+.promo-chip::after {
+  content: ''; position: absolute; inset: 0; border-radius: inherit;
+  background: inherit; pointer-events: none; z-index: -1;
+  animation: promo-chip-ring 2.2s ease-out 0.9s infinite;
+}
 @media (prefers-reduced-motion: reduce) {
-  .promo-backdrop, .promo-card, .promo-chip { animation: none; }
+  .promo-backdrop, .promo-card, .promo-chip::after { animation: none; }
 }

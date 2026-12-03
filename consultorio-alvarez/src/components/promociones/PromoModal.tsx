@@ -46,22 +46,42 @@ export function PromoModal(props: PromoModalProps) {
     const enHome = preview || pathname === '/'
 
     // Aparición: demora corta + una sola vez por sesión (y por promo).
+    // La imagen se pre-carga y decodifica ANTES de abrir: así el modal entra con todo
+    // listo y la animación no compite con la decodificación (causa del "trabado").
     useEffect(() => {
         if (preview || !enHome) return
-        let timer: ReturnType<typeof setTimeout> | undefined
+        let cancelado = false
+        let clave = ''
         try {
-            const clave = claveSesionPromo(titulo, desde, hasta)
+            clave = claveSesionPromo(titulo, desde, hasta)
             if (sessionStorage.getItem(clave)) return
-            timer = setTimeout(() => {
-                setAbierto(true)
-                try { sessionStorage.setItem(clave, '1') } catch { /* storage bloqueado */ }
-            }, DEMORA_MS)
         } catch {
             // sessionStorage no disponible: se muestra igual, una vez por carga.
-            timer = setTimeout(() => setAbierto(true), DEMORA_MS)
         }
-        return () => { if (timer) clearTimeout(timer) }
-    }, [preview, enHome, titulo, desde, hasta])
+
+        const imagenLista: Promise<void> = imagenUrl
+            ? new Promise<void>(resolve => {
+                  const img = new Image()
+                  img.src = imagenUrl
+                  const fin = () => resolve()
+                  if (typeof img.decode === 'function') img.decode().then(fin, fin)
+                  else { img.onload = fin; img.onerror = fin }
+                  setTimeout(fin, 4000) // tope: nunca bloquear el modal por una imagen lenta
+              })
+            : Promise.resolve()
+        const demora = new Promise<void>(resolve => setTimeout(resolve, DEMORA_MS))
+
+        Promise.all([imagenLista, demora]).then(() => {
+            if (cancelado) return
+            // Un frame de respiro: que el navegador termine el trabajo pendiente antes de animar.
+            requestAnimationFrame(() => {
+                if (cancelado) return
+                setAbierto(true)
+                try { if (clave) sessionStorage.setItem(clave, '1') } catch { /* storage bloqueado */ }
+            })
+        })
+        return () => { cancelado = true }
+    }, [preview, enHome, titulo, desde, hasta, imagenUrl])
 
     function cerrar() {
         setAbierto(false)
@@ -71,13 +91,19 @@ export function PromoModal(props: PromoModalProps) {
     // Escape + scroll del fondo bloqueado + foco al diálogo mientras está abierto.
     useEffect(() => {
         if (!abierto) return
-        const prev = document.body.style.overflow
-        document.body.style.overflow = 'hidden'
-        dialogRef.current?.focus()
+        // El scroll del viewport lo maneja <html> (tiene overflow-x:hidden). Se traba ahí y con
+        // scrollbar-gutter:stable la barra conserva su espacio: el layout no se mueve ni un px.
+        const root = document.documentElement
+        const prev = root.style.overflow
+        const prevGutter = root.style.scrollbarGutter
+        root.style.scrollbarGutter = 'stable'
+        root.style.overflow = 'hidden'
+        dialogRef.current?.focus({ preventScroll: true })
         const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') cerrar() }
         window.addEventListener('keydown', onKey)
         return () => {
-            document.body.style.overflow = prev
+            root.style.overflow = prev
+            root.style.scrollbarGutter = prevGutter
             window.removeEventListener('keydown', onKey)
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -117,7 +143,7 @@ export function PromoModal(props: PromoModalProps) {
             className={`${preview ? 'absolute' : 'fixed'} inset-0 z-[95] flex items-center justify-center p-4`}
             role="presentation"
         >
-            <div className="promo-backdrop absolute inset-0 bg-slate-900/60 backdrop-blur-sm" onClick={cerrar} aria-hidden="true" />
+            <div className="promo-backdrop absolute inset-0 bg-slate-900/70" onClick={cerrar} aria-hidden="true" />
             <div
                 ref={dialogRef}
                 tabIndex={-1}
@@ -139,7 +165,7 @@ export function PromoModal(props: PromoModalProps) {
                 <div className="relative">
                     {imagenUrl ? (
                         // eslint-disable-next-line @next/next/no-img-element
-                        <img src={imagenUrl} alt="" className="w-full aspect-[16/10] object-cover" loading="eager" />
+                        <img src={imagenUrl} alt="" className="w-full aspect-[16/10] object-cover" loading="eager" decoding="async" />
                     ) : (
                         <div className="w-full h-28" style={{ background: `linear-gradient(135deg, ${ACENTO}, #0b1525)` }} />
                     )}
