@@ -442,3 +442,23 @@
 .custom-scrollbar::-webkit-scrollbar-thumb:hover {
   background: rgba(150, 150, 150, 0.5);
 }
+/* ── Promociones: modal de bienvenida en la web pública ── */
+@keyframes promo-backdrop-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes promo-card-in {
+  0% { opacity: 0; transform: translateY(72px) scale(0.92) rotate(-1.5deg); }
+  60% { opacity: 1; transform: translateY(-8px) scale(1.01) rotate(0.3deg); }
+  100% { opacity: 1; transform: translateY(0) scale(1) rotate(0deg); }
+}
+@keyframes promo-chip-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.55); }
+  50% { box-shadow: 0 0 0 8px rgba(255, 255, 255, 0); }
+}
+.promo-backdrop { animation: promo-backdrop-in 0.35s ease-out both; }
+.promo-card { animation: promo-card-in 0.7s cubic-bezier(0.22, 1, 0.36, 1) 0.05s both; }
+.promo-chip { animation: promo-chip-pulse 2.2s ease-out 0.8s infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .promo-backdrop, .promo-card, .promo-chip { animation: none; }
+}

@@ -7,7 +7,7 @@ export type GrupoAlerta = 'urgente' | 'requiere_respuesta' | 'agenda' | 'sistema
 /** Motivos operativos de agenda (grupo verde). */
 export const MOTIVOS_AGENDA = ['turno_confirmado', 'turno_cancelado', 'turno_reprogramado_real', 'reserva_web']
 /** Motivos de sistema / administrativos (grupo gris). */
-export const MOTIVOS_SISTEMA = ['pago_senia', 'vencimiento', 'sistema']
+export const MOTIVOS_SISTEMA = ['pago_senia', 'vencimiento', 'sistema', 'promo_lead']
 
 // Etiquetas propias de notificaciones (operativas / sistema).
 // Las de WhatsApp (adjunto, dato clínico, etc.) salen de MOTIVOS de triage.
@@ -19,6 +19,7 @@ const ETIQUETAS_ALERTA: Record<string, string> = {
     pago_senia: '💳 Pago / seña',
     vencimiento: '⏳ Vencimiento',
     sistema: '🔔 Sistema',
+    promo_lead: '🎁 Lead de promo',
     revisar: '📋 Revisar',
 }
 

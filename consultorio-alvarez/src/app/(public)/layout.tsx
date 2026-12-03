@@ -7,6 +7,8 @@ import { GtmScript } from '@/components/marketing/GtmScript'
 import { resolveTenant } from '@/lib/tenant'
 import { enReceso, hoyEnAR } from '@/lib/receso/receso-core'
 import { RecesoScreen } from '@/components/receso/RecesoScreen'
+import { promoVigente } from '@/lib/promociones/promo-core'
+import { PromoModal, type PromoModalProps } from '@/components/promociones/PromoModal'
 
 export default async function LandingLayout({ children }: { children: ReactNode }) {
     // Mismo patrón que reservar/page.tsx: host -> tenant (resolveTenant).
@@ -18,6 +20,7 @@ export default async function LandingLayout({ children }: { children: ReactNode 
         hasta: string | null
         logoUrl: string | null
     } | null = null
+    let promo: PromoModalProps | null = null
     try {
         const h = await headers()
         const rawHost = h.get('x-tenant-host') || h.get('host')
@@ -29,6 +32,15 @@ export default async function LandingLayout({ children }: { children: ReactNode 
                   receso_titulo?: string | null
                   receso_mensaje?: string | null
                   logo_url?: string | null
+                  slug?: string | null
+                  promo_activa?: boolean | null
+                  promo_titulo?: string | null
+                  promo_descripcion?: string | null
+                  promo_condiciones?: string | null
+                  promo_desde?: string | null
+                  promo_hasta?: string | null
+                  promo_imagen_url?: string | null
+                  promo_cta_texto?: string | null
               }
             | null
         gtmContainerId = tenant?.gtm_container_id ?? null
@@ -43,9 +55,29 @@ export default async function LandingLayout({ children }: { children: ReactNode 
                 hasta: tenant.receso_hasta ?? null,
                 logoUrl: tenant.logo_url ?? null,
             }
+        } else if (
+            tenant?.slug &&
+            tenant.promo_titulo &&
+            tenant.promo_desde &&
+            tenant.promo_hasta &&
+            promoVigente(
+                { activa: tenant.promo_activa, desde: tenant.promo_desde, hasta: tenant.promo_hasta },
+                hoyEnAR()
+            )
+        ) {
+            promo = {
+                slug: tenant.slug,
+                titulo: tenant.promo_titulo,
+                descripcion: tenant.promo_descripcion ?? null,
+                condiciones: tenant.promo_condiciones ?? null,
+                desde: tenant.promo_desde,
+                hasta: tenant.promo_hasta,
+                imagenUrl: tenant.promo_imagen_url ?? null,
+                ctaTexto: tenant.promo_cta_texto ?? null,
+            }
         }
     } catch {
-        // sin GTM / sin receso (sitio ABIERTO): nunca romper el sitio público
+        // sin GTM / sin receso / sin promo (sitio ABIERTO): nunca romper el sitio público
     }
 
     return (
@@ -70,6 +102,7 @@ export default async function LandingLayout({ children }: { children: ReactNode 
             ) : (
                 children
             )}
+            {promo && <PromoModal {...promo} />}
             <BannerConsentimiento />
         </div>
     )

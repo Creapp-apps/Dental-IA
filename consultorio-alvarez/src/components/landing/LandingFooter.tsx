@@ -1,3 +1,6 @@
+'use client'
+
+import { pushEvento } from '@/lib/marketing/eventos'
 import { MapPin, Phone, Mail, Stethoscope } from 'lucide-react'
 import type { Tenant } from '@/types'
 
@@ -47,7 +50,7 @@ export function LandingFooter({ tenant }: Props) {
                                 </div>
                             )}
                             {tenant.telefono && (
-                                <a href={`tel:${tenant.telefono}`} className="flex items-center gap-2.5 text-sm text-gray-400 hover:text-white transition-colors">
+                                <a href={`tel:${tenant.telefono}`} onClick={() => pushEvento('click_telefono', { ubicacion: 'footer' })} className="flex items-center gap-2.5 text-sm text-gray-400 hover:text-white transition-colors">
                                     <Phone className="h-4 w-4 text-gray-600 shrink-0" />
                                     {tenant.telefono}
                                 </a>

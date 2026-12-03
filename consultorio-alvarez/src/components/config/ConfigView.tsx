@@ -3,7 +3,7 @@
 import { useState, useTransition, useEffect, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Building2, Users, CreditCard, Clock, CalendarCheck, Save, Plus, Check, X, Pencil, Globe, Blocks, Camera, Trash, Key, Volume2, ChevronDown, ChevronUp, Stethoscope, Sparkles, MapPin, Mail, Phone, Info, Sun, Moon, Eye, EyeOff, SlidersHorizontal, AlertTriangle, Banknote } from 'lucide-react'
+import { Building2, Users, CreditCard, Clock, CalendarCheck, Save, Plus, Check, X, Pencil, Globe, Blocks, Camera, Trash, Key, Volume2, ChevronDown, ChevronUp, Stethoscope, Sparkles, MapPin, Mail, Phone, Info, Sun, Moon, Eye, EyeOff, SlidersHorizontal, AlertTriangle, Banknote, Megaphone } from 'lucide-react'
 import { GlassButton } from '@/components/ui/glass-button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -19,6 +19,7 @@ import {
 import { glassAlert } from '@/components/ui/glass-alert'
 import { ConfirmModal } from '@/components/ui/confirm-modal'
 import { RecesoSection } from '@/components/config/RecesoSection'
+import { PromocionesSection } from '@/components/config/PromocionesSection'
 import { TabMiWeb } from '@/components/config/TabMiWeb'
 import { TabIntegraciones } from '@/components/config/TabIntegraciones'
 import type { LandingConfig } from '@/lib/types/landing'
@@ -38,6 +39,7 @@ type TabId =
     | 'sonidos'
     | 'pagos'
     | 'mi_web'
+    | 'promociones'
     | 'integraciones'
 
 interface NavItem {
@@ -98,6 +100,7 @@ export function ConfigView({ tenant, profesionales, obrasSociales, tiposTratamie
             category: 'Canales y Conexiones',
             items: [
                 { id: 'mi_web', label: 'Mi Portal Web', shortLabel: 'Mi Web', icon: Globe, desc: 'Landing pública y marca' },
+                { id: 'promociones', label: 'Promociones', shortLabel: 'Promos', icon: Megaphone, desc: 'Anuncio de bienvenida en tu web' },
                 { id: 'integraciones', label: 'Integraciones', shortLabel: 'Conexiones', icon: Blocks, desc: 'WhatsApp Cloud, MP y Calendar' },
             ]
         }
@@ -227,6 +230,7 @@ export function ConfigView({ tenant, profesionales, obrasSociales, tiposTratamie
                                 Ejecutá el script SQL para habilitar la personalización de tu landing.
                             </div>
                         )}
+                        {tab === 'promociones' && <PromocionesSection tenant={tenant} slug={slug} />}
                         {tab === 'integraciones' && <TabIntegraciones integrations={integrations} />}
                     </motion.div>
                 </AnimatePresence>

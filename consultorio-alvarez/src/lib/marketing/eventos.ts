@@ -1,4 +1,4 @@
-export type NombreEvento = 'reserva_enviada' | 'click_whatsapp' | 'click_telefono'
+export type NombreEvento = 'reserva_enviada' | 'click_whatsapp' | 'click_telefono' | 'solicitud_promo'
 
 /** Empuja un evento de conversión al dataLayer de GTM. No-op en SSR; nunca lanza. */
 export function pushEvento(nombre: NombreEvento, datos?: Record<string, unknown>): void {

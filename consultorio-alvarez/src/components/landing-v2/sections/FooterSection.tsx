@@ -1,3 +1,6 @@
+'use client'
+
+import { pushEvento } from '@/lib/marketing/eventos'
 import Link from 'next/link'
 import { CLINIC } from '@/lib/landing-constants'
 import { MapPin, Phone, Mail, Clock, ShieldCheck } from 'lucide-react'
@@ -59,7 +62,7 @@ export function FooterSection({
                                 const isMobile = telClean.replace('+', '').length >= 10
                                 const href = isMobile ? `https://wa.me/549${telClean.replace(/^\+?549?/, '')}` : `tel:${telClean}`
                                 return (
-                                    <a key={idx} href={href} target={isMobile ? "_blank" : undefined} rel={isMobile ? "noopener noreferrer" : undefined} className="flex items-center gap-2 text-sm text-gray-600 transition-colors" style={{ '--tw-text-opacity': 1, ':hover': { color: 'var(--landing-primary, #0d9488)' } } as any}>
+                                    <a key={idx} href={href} onClick={() => pushEvento(isMobile ? 'click_whatsapp' : 'click_telefono', { ubicacion: 'footer' })} target={isMobile ? "_blank" : undefined} rel={isMobile ? "noopener noreferrer" : undefined} className="flex items-center gap-2 text-sm text-gray-600 transition-colors" style={{ '--tw-text-opacity': 1, ':hover': { color: 'var(--landing-primary, #0d9488)' } } as any}>
                                         <Phone className="h-3.5 w-3.5" />
                                         <span>
                                             {trimmedNum} {trimmedLbl && <span className="text-gray-400 font-medium">- {trimmedLbl}</span>}
