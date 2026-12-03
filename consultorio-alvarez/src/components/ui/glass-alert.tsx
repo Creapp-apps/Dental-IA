@@ -51,7 +51,7 @@ function showGlassAlert(variant: AlertVariant, options: GlassAlertOptions) {
         (id) => (
             <div
                 className={cn(
-                    'w-full glass rounded-xl shadow-glass-lg p-4 border-l-4',
+                    'w-full rounded-xl border border-border bg-card text-card-foreground shadow-glass-lg p-4 border-l-4',
                     config.borderClass,
                 )}
             >

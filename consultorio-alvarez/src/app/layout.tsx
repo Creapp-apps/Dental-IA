@@ -73,6 +73,9 @@ export default async function RootLayout({
             {children}
             <Toaster
               richColors
+              expand
+              gap={12}
+              visibleToasts={5}
               position="top-right"
               toastOptions={{ duration: 4000 }}
             />
