@@ -81,14 +81,13 @@ Metas → Conversiones: "Solicitud de Promo" debe pasar de "Sin actividad recien
   - Ambas: sólo Red de Búsqueda de Google, radio 10 km, Presencia, IA Max apagado.
 - Campaña inteligente vieja "Consultorio en Moreno" (ARS 104/día, Apto): PAUSAR antes de cargar saldo.
 
-### Checklist del día que haya saldo
-1. Pausar "Consultorio en Moreno" (campaña inteligente vieja).
-2. Facturación: cargar saldo (pago manual).
-3. Campañas → Finalizar cada borrador → Publicar campaña.
-4. Cargar palabras negativas (lista del plan) en ambas.
-5. (Recurso Promoción "Navidad - 30% de descuento en Prótesis dentales" YA cargado a nivel cuenta, en revisión.) Agregar el resto de extensiones (sólo aparecen con campaña de Búsqueda publicada): llamada +54 9 11 3954-9639, ubicación (Av. del Libertador 148), WhatsApp, sitelinks y textos destacados.
-6. Revisión de Google: hasta 1 día hábil; chequear estado "Apto".
-7. (Lead de prueba ya borrado de promo_leads el 2026-12-03; lista de exclusiones "Negativas Curadent" ya creada: aplicarla sólo a Promo Navideña.)
+### Checklist del día que haya saldo (actualizado 2026-12-03, noche)
+Ya hecho: campaña vieja pausada, lead de prueba borrado, lista de exclusiones "Negativas Curadent" creada, recurso Promoción cargado (cuenta), vínculos/textos destacados/llamada cargados dentro de cada borrador (Navideña con fin 31/12/2026).
+1. Cliente carga saldo (Facturación → hacer un pago). Ideal 1-2 días antes de arrancar.
+2. Campañas → Finalizar cada borrador → Publicar campaña (Marca y Promo Navideña).
+3. Aplicar la lista "Negativas Curadent" SÓLO a Promo Navideña (Herramientas → Biblioteca compartida → Listas de exclusiones → Aplicar a campañas).
+4. Esperar revisión de Google (hasta 1 día hábil): estado "Apto" en campañas, anuncios y recursos.
+5. Si el vínculo de WhatsApp (wa.me) o la llamada quedan rechazados, quitarlos o reemplazarlos.
 
 ## Paso 4 — Rutina de control (lo único que queda)
 
