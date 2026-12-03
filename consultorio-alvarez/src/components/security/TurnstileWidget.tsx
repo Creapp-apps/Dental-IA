@@ -5,7 +5,10 @@ import Script from 'next/script'
 import { useNonce } from '@/components/providers/NonceProvider'
 import { cn } from '@/lib/utils'
 
-const SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY
+// Captcha DESACTIVADO globalmente (2026-12-03). Para reactivar: leer la env var de nuevo
+// y poner CAPTCHA_ACTIVO en true también en lib/security/turnstile.ts.
+const CAPTCHA_ACTIVO = false
+const SITE_KEY = CAPTCHA_ACTIVO ? process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY : undefined
 
 type TurnstileApi = {
     render: (
