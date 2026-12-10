@@ -26,7 +26,7 @@ const EVENTOS = [
     { seq: 12, tipo: 'respuesta', kind: 'error', texto: 'Algo falló' },
 ]
 const CAMPOS = ['modo', 'kind', 'texto', 'transcripcion', 'opciones', 'fecha', 'items', 'franjas', 'pacienteId', 'desde', 'ultimoSeq'] as const
-const vista = (v: Record<string, unknown>) => Object.fromEntries(CAMPOS.map((c) => [c, v[c]]))
+const vista = (v: object) => Object.fromEntries(CAMPOS.map((c) => [c, (v as Record<string, unknown>)[c]]))
 
 describe('tv.js — constantes', () => {
     it('mismas duraciones que la pantalla de React (pantalla-estado-core)', () => {
