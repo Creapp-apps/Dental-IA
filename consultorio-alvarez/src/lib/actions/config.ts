@@ -1,5 +1,6 @@
 'use server'
 
+import { validarCamposTenant } from '@/lib/config/tenant-campos-core'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { createClient } from '@/lib/supabase/server'
 import { getAuthenticatedTenantId } from '@/lib/supabase/queries'
@@ -47,10 +48,18 @@ export async function getTenantConfig(explicitTenantId?: string) {
 export async function actualizarTenant(updates: Record<string, any>) {
     const { ok, actor, error: denied } = await requireAdmin()
     if (!ok) return { error: denied }
+
+    // Solo columnas de la lista blanca: add-ons, plan, dominio y facturación son del superadmin.
+    const validacion = validarCamposTenant(updates)
+    if (!validacion.ok) {
+        if (validacion.rechazados.length > 0) console.warn('[config] actualizarTenant rechazó columnas no permitidas:', validacion.rechazados, 'usuario:', actor.userId)
+        return { error: validacion.error }
+    }
+
     const supabase = await createClient()
     const tenantId = actor.tenantId
 
-    const { error } = await supabase.from('tenants').update(updates).eq('id', tenantId)
+    const { error } = await supabase.from('tenants').update(validacion.campos).eq('id', tenantId)
     if (error) return { error: error.message }
 
     revalidatePath('/configuracion')

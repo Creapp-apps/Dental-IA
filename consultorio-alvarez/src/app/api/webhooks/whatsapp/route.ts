@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { revalidatePath } from 'next/cache'
 import { normalizarTelefonoArgentino } from '@/lib/utils'
-import { notificarTurnoPorWhatsApp } from '@/lib/actions/turnos'
+import { notificarTurnoPorWhatsApp } from '@/lib/whatsapp-turnos'
 import { resolveTenantByPhoneNumberId, getWhatsAppCredentialsForTenant, descargarYGuardarMediaWhatsApp } from '@/lib/whatsapp'
 import { 
     esMensajeDeUrgencia, 

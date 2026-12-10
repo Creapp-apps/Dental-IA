@@ -9,7 +9,7 @@
 
 import type { createAdminClient } from '@/lib/supabase/admin'
 import { revalidatePath } from 'next/cache'
-import { notificarTurnoPorWhatsApp } from '@/lib/actions/turnos'
+import { notificarTurnoPorWhatsApp } from '@/lib/whatsapp-turnos'
 
 type Admin = ReturnType<typeof createAdminClient>
 
