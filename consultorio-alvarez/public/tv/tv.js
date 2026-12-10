@@ -126,6 +126,189 @@
         return DIAS[d.getUTCDay()].slice(0, 3) + ' ' + m[3] + '/' + m[2];
     }
 
+
+    // ── Escenas: cada función devuelve HTML como texto. TODO texto que venga del servidor pasa por esc(). ──
+
+    var ICONO_MIC = '<svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z"/></svg>';
+    var ICONO_CHECK = '<svg class="icono" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 13l4 4L19 7" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+    function escena(clase, interior) {
+        return '<div class="escena' + (clase ? ' ' + clase : '') + '">' + interior + '</div>';
+    }
+    function tarjetaTexto(texto, extra, nota) {
+        return escena('', '<div class="tarjeta' + (extra ? ' ' + extra : '') + '"><p class="texto-grande">' + esc(texto) + '</p>' + (nota ? '<p class="nota">' + nota + '</p>' : '') + '</div>');
+    }
+    /** Solo direcciones http(s) sin espacios ni comillas: nada de javascript:, data: ni relativas al protocolo. */
+    function urlSegura(u) {
+        return /^https?:\/\/[^\s"'<>]+$/i.test(u || '') ? u : null;
+    }
+
+    /** Barra superior: logo y nombre del consultorio + estado de la conexión. */
+    function renderEncabezado(consultorio, conexion) {
+        var logo = consultorio ? urlSegura(consultorio.logoUrl) : null;
+        var texto = conexion === 'conectada' ? 'Muela conectada' : conexion === 'reconectando' ? 'Reconectando…' : 'Conectando…';
+        return '<header class="encabezado"><div class="marca">' +
+            (logo ? '<img class="logo" src="' + esc(logo) + '" alt="">' : '') +
+            '<span class="consultorio">' + esc(consultorio ? consultorio.nombre : 'Muela') + '</span></div>' +
+            '<div class="estado-conexion' + (conexion === 'conectada' ? ' ok' : '') + '"><span class="punto-conexion"></span>' + texto + '</div></header>';
+    }
+
+    function fila(i) {
+        return '<li class="turno' + (i.resaltado ? ' resaltado' : '') + '"><span class="turno-hora">' + esc(i.hora) + '</span><span class="turno-paciente">' + esc(i.paciente) + '</span><span class="turno-detalle">' +
+            esc([i.tratamiento, i.profesional].filter(function (x) { return !!x; }).join(' · ')) + '</span></li>';
+    }
+    /** Lista de turnos del día: hasta 8 filas (6 en la versión compacta) y "y N más…". */
+    function renderLista(titulo, items, compacta) {
+        var lista = items || [];
+        var tope = compacta ? 6 : 8;
+        var n = lista.length;
+        var cuerpo;
+        if (n === 0) {
+            cuerpo = '<p class="vacio">No hay turnos.</p>';
+        } else {
+            var filas = lista.slice(0, tope).map(fila).join('');
+            if (n > tope) filas += '<li class="mas">y ' + (n - tope) + ' más…</li>';
+            cuerpo = '<ul class="turnos">' + filas + '</ul>';
+        }
+        return '<div class="lista' + (compacta ? ' lista-compacta' : '') + '"><h2 class="lista-titulo">' + esc(titulo) + '</h2>' +
+            (!compacta && n > 0 ? '<p class="lista-sub">' + n + ' ' + (n === 1 ? 'turno' : 'turnos') + '</p>' : '') + cuerpo + '</div>';
+    }
+
+    // Odontograma de solo lectura (misma geometría que OdontogramaTV.tsx). Los estados y los dientes vienen de la
+    // configuración que inyecta /tv (fuente única en la app): acá no se duplican.
+    var TRAZO = '#94a3b8';
+
+    function renderDiente(pieza, estado, colores) {
+        var global = estado ? estado.global : 'SANO';
+        var ausente = global === 'AUSENTE';
+        var colorGlobal = colores[global] || 'transparent';
+        function cara(c) {
+            if (ausente) return 'transparent';
+            var e = estado ? estado.caras[c] : undefined;
+            if (e && e !== 'SANO') return colores[e] || 'transparent';
+            return global !== 'SANO' ? colorGlobal : 'transparent';
+        }
+        var caras = ausente ? '' :
+            '<path d="M 2,2 L 32,2 L 17,15 Z" fill="' + esc(cara('top')) + '" stroke="' + TRAZO + '" stroke-width="1"/>' +
+            '<path d="M 2,28 L 32,28 L 17,15 Z" fill="' + esc(cara('bottom')) + '" stroke="' + TRAZO + '" stroke-width="1"/>' +
+            '<path d="M 2,2 L 17,15 L 2,28 Z" fill="' + esc(cara('left')) + '" stroke="' + TRAZO + '" stroke-width="1"/>' +
+            '<path d="M 32,2 L 17,15 L 32,28 Z" fill="' + esc(cara('right')) + '" stroke="' + TRAZO + '" stroke-width="1"/>';
+        var cruz = ausente ? '<line x1="2" y1="2" x2="32" y2="28" stroke="#ef4444" stroke-width="3"/><line x1="32" y1="2" x2="2" y2="28" stroke="#ef4444" stroke-width="3"/>' : '';
+        return '<div class="diente"><svg class="diente-svg" viewBox="0 0 34 44" aria-label="Pieza ' + esc(pieza) + '">' +
+            '<path d="M 12,28 L 14,40 Q 17,44 20,40 L 22,28" fill="' + (ausente ? 'none' : global !== 'SANO' ? esc(colorGlobal) : '#cbd5e1') + '" stroke="' + TRAZO + '" stroke-width="1" opacity="' + (ausente ? '0' : '0.7') + '"/>' +
+            '<rect x="2" y="2" width="30" height="26" rx="4" fill="' + (ausente ? 'none' : '#f8fafc') + '" stroke="' + TRAZO + '" stroke-width="1" stroke-dasharray="' + (ausente ? '4 2' : '0') + '"/>' +
+            caras + cruz + '</svg><span class="diente-num">' + esc(pieza) + '</span></div>';
+    }
+
+    function renderOdontograma(tipo, piezas, config) {
+        var colores = Object.create(null);
+        for (var k = 0; k < config.estados.length; k++) colores[config.estados[k].value] = config.estados[k].color;
+
+        var mapa = Object.create(null);
+        (piezas || []).forEach(function (p) {
+            var clave = String(p.pieza);
+            if (!mapa[clave]) mapa[clave] = { global: 'SANO', caras: Object.create(null) };
+            if (p.cara && p.cara !== 'GLOBAL') mapa[clave].caras[p.cara] = p.estado;
+            else mapa[clave].global = p.estado;
+        });
+
+        var cuadrantes = Object.prototype.hasOwnProperty.call(config.cuadrantes, tipo) ? config.cuadrantes[tipo] : config.cuadrantes.ADULTO;
+        var bloques = [];
+        cuadrantes.forEach(function (c) {
+            var b = null;
+            for (var i = 0; i < bloques.length; i++) if (bloques[i].denticion === c.denticion) b = bloques[i];
+            if (!b) { b = { denticion: c.denticion, cuadrantes: [] }; bloques.push(b); }
+            b.cuadrantes.push(c);
+        });
+        function dientesDe(cs, posicion, lado) {
+            for (var i = 0; i < cs.length; i++) if (cs[i].posicion === posicion && cs[i].lado === lado) return cs[i].dientes;
+            return [];
+        }
+        function dientes(lista) {
+            return lista.map(function (d) { return renderDiente(d, mapa[d], colores); }).join('');
+        }
+        function arcada(cs, posicion) {
+            return '<div class="arcada">' + dientes(dientesDe(cs, posicion, 'derecho')) + '<span class="divisor"></span>' + dientes(dientesDe(cs, posicion, 'izquierdo')) + '</div>';
+        }
+        var cuerpo = bloques.map(function (b) {
+            return '<div class="odonto-bloque">' +
+                (bloques.length > 1 ? '<p class="odonto-etq">' + (b.denticion === 'permanente' ? 'Permanentes' : 'Temporarios') + '</p>' : '') +
+                arcada(b.cuadrantes, 'superior') + '<div class="linea-media"></div>' + arcada(b.cuadrantes, 'inferior') + '</div>';
+        }).join('');
+        var leyenda = config.estados.map(function (e) {
+            return '<li class="leyenda-item"><span class="punto-estado" style="background-color:' + esc(e.color) + '"></span>' + esc(e.label) + '</li>';
+        }).join('');
+        return '<div class="odonto' + (bloques.length > 1 ? ' odonto-chico' : '') + '">' + cuerpo + '<ul class="leyenda">' + leyenda + '</ul></div>';
+    }
+
+    function filaTurno(t, previo) {
+        return '<p class="fila-turno' + (previo ? ' previo' : '') + '"><span class="ft-fecha">' + (previo ? 'Último ' : '') + esc(etiquetaFecha(t.fecha)) + '</span><span class="ft-hora">' + esc(t.hora) +
+            '</span><span class="ft-detalle">' + esc([t.tratamiento, t.profesional].filter(function (x) { return !!x; }).join(' · ')) + '</span></p>';
+    }
+    function bloque(titulo, interior, crece) {
+        return '<div class="tarjeta bloque' + (crece ? ' crece' : '') + '"><p class="bloque-titulo">' + titulo + '</p><div class="bloque-cuerpo">' + interior + '</div></div>';
+    }
+
+    /** Ficha resumida del paciente: nombre, edad, historia, turnos, historia clínica reciente y odontograma. */
+    function renderFicha(f, config) {
+        var sub = [f.edad !== null && f.edad !== undefined ? f.edad + ' años' : null, f.nroHistoria ? 'HC N° ' + f.nroHistoria : null].filter(function (x) { return !!x; }).join(' · ');
+        var turnos = (f.proximosTurnos || []).map(function (t) { return filaTurno(t, false); }).join('') + (f.ultimoTurno ? filaTurno(f.ultimoTurno, true) : '');
+        if (!turnos) turnos = '<p class="vacio-chico">Sin turnos registrados.</p>';
+        var historia = (f.historial || []).map(function (h) {
+            return '<div class="evo"><p class="evo-linea"><span class="evo-fecha">' + esc(etiquetaFecha(h.fecha)) + '</span><span class="evo-proc">' + esc(h.procedimiento || 'Evolución') + '</span>' +
+                ((h.piezas || []).length ? '<span class="evo-piezas">' + (h.piezas || []).map(esc).join(', ') + '</span>' : '') + '</p>' +
+                (h.observaciones ? '<p class="evo-obs">' + esc(h.observaciones) + '</p>' : '') + '</div>';
+        }).join('');
+        if (!historia) historia = '<p class="vacio-chico">Sin evoluciones registradas.</p>';
+        return '<div class="ficha"><div class="ficha-izq"><div class="tarjeta ficha-cabecera"><p class="ficha-nombre">' + esc(f.nombre) + '</p>' + (sub ? '<p class="ficha-sub">' + esc(sub) + '</p>' : '') + '</div>' +
+            bloque('Turnos', turnos, false) + bloque('Historia clínica', historia, true) + '</div>' +
+            '<div class="tarjeta ficha-der"><p class="ficha-odonto-titulo">Odontograma</p>' + renderOdontograma(f.odontogramaTipo, f.piezas, config) + '</div></div>';
+    }
+
+    function cuerpoEscena(v, ctx) {
+        switch (v.modo) {
+            case 'reposo':
+                return escena('reposo', '<div class="circulo-mic">' + ICONO_MIC + '</div><p class="reloj">' + esc(ctx.hora) + '</p><p class="dia">' + esc(ctx.dia) + '</p><p class="ayuda">Muela está lista. Tocá el micrófono en tu celular y hablame.</p>');
+            case 'escuchando': {
+                var barras = '';
+                for (var i = 0; i < 21; i++) barras += '<span class="barra" style="height:' + (30 + ((i * 37) % 70)) + '%;animation-delay:' + ((i % 7) * 0.12).toFixed(2) + 's"></span>';
+                return escena('escuchando', '<div class="barras" aria-hidden="true">' + barras + '</div><p class="titulo">Escuchando…</p>');
+            }
+            case 'pensando':
+                return escena('pensando', (v.transcripcion ? '<p class="texto-grande transcripcion-grande">“' + esc(v.transcripcion) + '”</p>' : '') +
+                    '<div class="puntos" aria-label="Pensando"><span class="punto" style="animation-delay:0s"></span><span class="punto" style="animation-delay:0.2s"></span><span class="punto" style="animation-delay:0.4s"></span></div>');
+            case 'respuesta': {
+                var opciones = v.opciones && v.opciones.length ? '<ul class="opciones">' + v.opciones.map(function (o) { return '<li class="opcion">' + esc(o) + '</li>'; }).join('') + '</ul>' : '';
+                return escena('', '<div class="tarjeta' + (v.kind === 'error' ? ' tarjeta-error' : '') + '"><p class="texto-grande">' + esc(v.texto) + '</p>' + opciones + '</div>');
+            }
+            case 'paciente':
+                if (!v.pacienteId) return tarjetaTexto(v.texto);
+                if (ctx.estadoFicha === 'ok' && ctx.ficha) return escena('escena-ficha', renderFicha(ctx.ficha, ctx.config));
+                return tarjetaTexto(v.texto, '', ctx.estadoFicha === 'error' ? 'No pude cargar la ficha en esta pantalla.' : 'Cargando la ficha…');
+            case 'propuesta':
+                return tarjetaTexto(v.texto, 'tarjeta-propuesta', 'Esperando confirmación…');
+            case 'agenda':
+                return escena('', renderLista(fechaLarga(v.fecha), v.items, false));
+            case 'ocupacion': {
+                var franjas = v.franjas || [];
+                var interior = franjas.length === 0 ? '<p class="vacio">El día está libre.</p>' :
+                    '<ul class="franjas">' + franjas.map(function (f) { return '<li class="franja"><span class="franja-hora">' + esc(f.desde) + ' – ' + esc(f.hasta) + '</span><span class="franja-prof">' + esc(f.profesional) + '</span></li>'; }).join('') + '</ul>';
+                return escena('', '<div class="lista"><h2 class="lista-titulo">' + esc(fechaLarga(v.fecha)) + '</h2>' + interior + '</div>');
+            }
+            case 'ejecutado':
+                return escena('ejecutado', '<div class="ejecutado-cabecera"><span class="check">' + ICONO_CHECK + '</span><p class="texto-grande">' + esc(v.texto) + '</p></div>' +
+                    (v.items && v.items.length ? renderLista(fechaLarga(v.fecha), v.items, true) : ''));
+            default:
+                return '';
+        }
+    }
+
+    /** La escena completa de una vista; encima va la frase que se le dijo a Muela (salvo en reposo y pensando). */
+    function renderEscena(v, ctx) {
+        var cita = v.modo !== 'reposo' && v.modo !== 'pensando' && v.transcripcion ? '<p class="transcripcion">“' + esc(v.transcripcion) + '”</p>' : '';
+        return cita + cuerpoEscena(v, ctx);
+    }
+
     return {
         DURACION_MS: DURACION_MS,
         DURACION_FICHA_MS: DURACION_FICHA_MS,
@@ -136,6 +319,11 @@
         horaAR: horaAR,
         diaLargoAR: diaLargoAR,
         fechaLarga: fechaLarga,
-        etiquetaFecha: etiquetaFecha
+        etiquetaFecha: etiquetaFecha,
+        renderEncabezado: renderEncabezado,
+        renderEscena: renderEscena,
+        renderLista: renderLista,
+        renderFicha: renderFicha,
+        renderOdontograma: renderOdontograma
     };
 });
