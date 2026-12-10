@@ -8,9 +8,7 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { createClient } from '@/lib/supabase/server'
 import { getPacienteById, idsPacientesDelProfesional } from '@/lib/supabase/queries'
 import { puedeVerFichaPaciente } from '@/lib/pacientes/scope'
-import { armarFichaTV, type FichaTV } from './ficha-tv-core'
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+import { armarFichaTV, esUuid, type FichaTV } from './ficha-tv-core'
 
 export interface ResultadoFicha {
     status: number
@@ -19,7 +17,7 @@ export interface ResultadoFicha {
 }
 
 export async function obtenerFichaTV(pacienteId: string, ahora: Date = new Date()): Promise<ResultadoFicha> {
-    if (!UUID.test(pacienteId)) return { status: 400, error: 'Pedido inválido' }
+    if (!esUuid(pacienteId)) return { status: 400, error: 'Pedido inválido' }
 
     const guard = await requireActor()
     if (!guard.ok) return { status: 401, error: guard.error }

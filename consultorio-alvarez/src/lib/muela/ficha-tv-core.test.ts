@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { armarFichaTV, edadAR, etiquetaFecha, fechaAR, type CrudoFicha } from './ficha-tv-core'
+import { armarFichaTV, edadAR, esUuid, etiquetaFecha, fechaAR, type CrudoFicha } from './ficha-tv-core'
 
 // "Ahora" fijo: jueves 2026-12-10 14:00 hora Argentina (17:00Z).
 const AHORA = '2026-12-10T17:00:00Z'
@@ -108,5 +108,13 @@ describe('etiquetaFecha', () => {
     })
     it('algo que no es fecha se devuelve igual (no rompe la TV)', () => {
         expect(etiquetaFecha('mañana')).toBe('mañana')
+    })
+})
+
+describe('esUuid', () => {
+    it('acepta un UUID (mayúsculas o minúsculas) y rechaza todo lo demás', () => {
+        expect(esUuid('11111111-2222-4333-8444-555555555555')).toBe(true)
+        expect(esUuid('AAAAAAAA-BBBB-4CCC-8DDD-EEEEEEEEEEEE')).toBe(true)
+        for (const mal of ['', 'no-es-uuid', '11111111-2222-4333-8444-55555555555', "11111111-2222-4333-8444-555555555555'; drop", ' 11111111-2222-4333-8444-555555555555']) expect(esUuid(mal)).toBe(false)
     })
 })

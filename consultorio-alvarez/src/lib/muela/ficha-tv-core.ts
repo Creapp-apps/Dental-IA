@@ -51,6 +51,10 @@ const MAX_OBSERVACIONES = 240
 const MAX_PROCEDIMIENTO = 120
 const MAX_PIEZAS_POR_EVOLUCION = 8
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+/** ¿Es un UUID? Los ids de paciente se validan acá antes de tocar la base. */
+export const esUuid = (s: string): boolean => UUID.test(s)
+
 const nombreDe = (p: Persona) => [p?.nombre, p?.apellido].filter(Boolean).join(' ').trim()
 const recortar = (t: string | null | undefined, max: number) => {
     const limpio = (t ?? '').replace(/\s+/g, ' ').trim()

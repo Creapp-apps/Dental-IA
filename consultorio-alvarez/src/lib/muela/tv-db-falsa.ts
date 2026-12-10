@@ -22,6 +22,7 @@ export function crearBaseFalsa(config: Record<string, ConfigTabla> = {}) {
     const contadores: Record<string, number> = {}
     const consultas: Array<{ tabla: string; op: string; filtros: Filtro[] }> = []
     let reloj = () => new Date()
+    const fallas = new Set<string>()
 
     const tabla = (n: string) => (tablas[n] ??= [])
     const valor = (fila: Fila, col: string): unknown => {
@@ -57,6 +58,7 @@ export function crearBaseFalsa(config: Record<string, ConfigTabla> = {}) {
 
         const ejecutar = (): Resultado => {
             consultas.push({ tabla: nombre, op, filtros: [...filtros] })
+            if (fallas.has(nombre)) return { data: null, error: { message: `falla simulada en ${nombre}` } }
             const cfg = config[nombre] ?? {}
             const t = tabla(nombre)
             let seleccion = t.filter((f) => filtros.every((x) => cumple(f, x)))
@@ -122,6 +124,8 @@ export function crearBaseFalsa(config: Record<string, ConfigTabla> = {}) {
         /** Carga filas ya existentes (con los defaults de la tabla). */
         sembrar(nombre: string, filas: Fila[]) { for (const f of filas) tabla(nombre).push({ ...f }) },
         ponerReloj(fn: () => Date) { reloj = fn },
+        /** Hace que toda operación sobre esa tabla devuelva un error (para probar el manejo de fallas). */
+        fallarTabla(nombre: string) { fallas.add(nombre) },
     }
 }
 
