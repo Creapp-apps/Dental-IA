@@ -59,7 +59,7 @@ POST /api/muela ──► gates (sesión → add-on → límites 20/min y tope d
 | Tratamiento faltante | Muela **pregunta siempre**, nunca asume "Consulta". |
 | Profesionales | Pueden agendar/mover/cancelar **solo SUS pacientes y SU agenda**, con el interruptor `tenants.muela_profesionales_agendan` (apagado por defecto; lo maneja el admin en Configuración → Muela). Si está apagado, el profesional solo lee su agenda. |
 | TV | v1: se loguea una vez con un usuario del consultorio. **Pairing por código/QR = v2.** La TV solo escucha (el micrófono está en el celular). Lista del día con componente propio (NO `AgendaView`). |
-| Privacidad en la TV | Pacientes **abreviados** en las listas ("Juan C."); solo el turno recién agendado/movido sale completo; la ficha de un paciente **nunca** va a la TV; sin teléfonos/DNI/notas/ids; transcripción con números largos y emails tapados. |
+| Privacidad en la TV | Pacientes **abreviados** en las listas ("Juan C."); solo el turno recién agendado/movido sale completo; la ficha del paciente SÍ se muestra en la TV como **función esencial** (decisión del dueño, 2026-12-10: la TV está dentro del consultorio frente al sillón; **NO es un interruptor por consultorio**): por el canal viaja solo el `pacienteId` y la TV pide la ficha resumida (nombre, edad, N° HC, turnos, historia reciente, odontograma) a `GET /api/muela/ficha`, que valida sesión + add-on + alcance del rol y NUNCA devuelve DNI/teléfono/email/dirección/obra social/notas/importes; sin teléfonos/DNI/notas en el resto de eventos; transcripción con números largos y emails tapados. |
 | Retención `muela_log` | Transcripción/herramientas/error: **90 días** (se borra el contenido, queda la fila con métricas); filas: **~13 meses**. `muela_acciones` (auditoría de lo ejecutado) no se purga. Borradores de conversación: se purgan a diario. Todo corre dentro del cron `diario` (NO se agregó cron: el plan de Vercel Hobby tiene límite). |
 | Comercial | Add-on. Se activa **solo el superadmin** (botón Muela por consultorio en `/superadmin`) y fija el tope diario (default 500). |
 | Audio | **No se guarda nunca.** |
@@ -79,7 +79,7 @@ POST /api/muela ──► gates (sesión → add-on → límites 20/min y tope d
 | 5 | Tope por consultorio, alertas 80/100 %, panel de uso, retención, privacidad | Hecho |
 | 5b | **Memoria de conversación** (responder "el Caserli" / "una limpieza" sin repetir el pedido) | Hecho |
 | Piloto simulado | 118 escenarios contra la lógica real con un consultorio en memoria | Hecho, verde |
-| 6 | Enchufar Gemini + 30 frases grabadas con celular + piloto real | **Pendiente** (decisión del usuario: se hace junto con la prueba real de consultorio) |
+| 6 | Enchufar Gemini + prueba real | **Hecha en lo esencial (2026-12-10)**: `motor-gemini.ts` enchufado (`MUELA_MOTOR=gemini`), probado con voz real desde el celular y la TV en el preview. Quedan: una semana de uso supervisado y comparar modelos con las 30 frases grabadas (opcional) |
 
 ---
 
@@ -213,3 +213,15 @@ Notas:
 ## 12. Prompt sugerido para la sesión nueva
 
 > Retomamos Muela (asistente de voz de Dentalia). Leé `docs/superpowers/plans/2026-12-10-muela-HANDOFF.md` y, si hace falta detalle, el spec, el plan y el informe del piloto que ahí se mencionan. Rama `feature/muela-asistente-voz` (commiteada y pusheada, sin mergear a `main`). Verificá `npx tsc --noEmit` y `npx vitest run`. Después vamos con: [commitear por tema | simular la prueba real de consultorio con `/pantalla` | Fase 6: enchufar el motor Gemini].
+
+---
+
+## 13. Actualización del 2026-12-10 (tarde): motor real, prueba con la TV y merge a `main`
+
+- **Motor Gemini** (`src/lib/muela/motor-gemini-core.ts` + `motor-gemini.ts`): audio o texto → llamada a herramienta. Siempre devuelve transcripción (herramienta `responder` para preguntar/rechazar/charlar, `mode: ANY`). Env: `MUELA_MOTOR=gemini`, `MUELA_GEMINI_API_KEY` (o `GEMINI_API_KEY`), `MUELA_MODELO` (default `gemini-3.8-flash`), `MUELA_THINKING` (`low` default; `minimal` NO lo soportan los Flash 3.x). Timeout 9 s con un reintento (picos de latencia al azar del lado de Google: 3-4,5 s típico, a veces 10-20 s). Nombre en `muela_log.motor`: `gemini:<modelo>`.
+- **Medición (voz sintética de macOS, no concluyente):** `gemini-3.5-flash-lite` ~US$0,0005/comando pero **alucina nombres y pedidos** con audio poco claro (73-77 %); `gemini-3.8-flash` ~US$0,004/comando, 83 %, p50 ~4 s. Se eligió 3.8-flash. Con voz real por celular anda bien. Ideas de ahorro: context caching del prompt/herramientas, o Flash-Lite solo para el modo escribir.
+- **Bug de prompt corregido:** una regla decía "si falta el tratamiento NO llames a agendar_turno" y otra "llamá igual con lo que sí dijeron"; preguntar en texto rompía la memoria del pedido a medias. Ahora siempre se llama a la herramienta con lo que se entendió.
+- **iPhone/Safari:** `opus-recorder` fallaba con `InvalidStateError` (arranca el AudioContext antes de pedir el micrófono). `src/lib/audio/grabador-universal.ts`: en iOS usa `MediaRecorder` (AAC/mp4); en el resto sigue opus-recorder y cae a `MediaRecorder` si falla por algo que no sea un permiso. Gemini acepta `audio/mp4`, `audio/webm` y `audio/ogg`. El aviso de micrófono ahora dice la causa (`mensajeMicrofono`).
+- **TV con la ficha del paciente** (decisión del dueño): ver la fila "Privacidad en la TV" de §3. Código: `ficha-tv-core.ts` (armado + whitelist), `ficha-tv.ts` (gates), `api/muela/ficha/route.ts`, `FichaPacienteTV.tsx`, `OdontogramaTV.tsx`. Se cierra sola a los 2 min o con un comando nuevo. Pendiente menor: comando de voz "cerrá la ficha".
+- **Google Cloud ordenado:** proyecto propio `dental-ia-apis` ("Dental-IA - APIS") bajo la cuenta de facturación CreAPP, con la Gemini API habilitada y una key `muela`. En Vercel (Preview) están `MUELA_GEMINI_API_KEY` y `MUELA_MOTOR=gemini`. **Producción NO tiene esas variables: sigue con el motor simulado hasta que se carguen** (`vercel env add MUELA_GEMINI_API_KEY production` y `MUELA_MOTOR production`).
+- **Merge a `main`:** hecho el 2026-12-10 (avance limpio de la rama). Falta todavía verificar la frase de `/privacidad` (sección "3 bis") contra el contrato de pago de Google.

@@ -1,5 +1,6 @@
-// Ficha del paciente para la TV del consultorio (pura). La TV está DENTRO del consultorio, frente al sillón: se
-// muestra la ficha resumida del paciente que se está atendiendo (decisión del 2026-12-10, antes la ficha no salía).
+// Ficha del paciente para la TV del consultorio (pura). Es FUNCIÓN ESENCIAL de Muela (decisión del dueño, 2026-12-10;
+// no se configura por consultorio): la TV está DENTRO del consultorio, frente al sillón, y muestra la ficha resumida
+// del paciente que se está atendiendo.
 // A propósito NO lleva datos de contacto ni administrativos: ni DNI, teléfono, email, dirección, obra social,
 // notas internas, presupuestos ni importes. `armarFichaTV` elige explícitamente qué copiar: lo que el origen traiga
 // de más no sale.
