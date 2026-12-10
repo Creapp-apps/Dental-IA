@@ -4,6 +4,7 @@ import { useState, useTransition } from 'react'
 import { SaasTenantSummary, updateTenantStatus, extendTenantDueDate } from '@/lib/actions/superadmin'
 import { TenantBillingModal } from './TenantBillingModal'
 import { RegistrarPagoModal } from './RegistrarPagoModal'
+import { TenantMuelaModal } from './TenantMuelaModal'
 import { 
     Building2, 
     MoreVertical, 
@@ -20,7 +21,8 @@ import {
     CheckCircle2,
     Users,
     Calendar,
-    ArrowUpRight
+    ArrowUpRight,
+    Mic
 } from 'lucide-react'
 
 interface TenantsTableProps {
@@ -35,6 +37,7 @@ export function TenantsTable({ tenants, onRefresh }: TenantsTableProps) {
     // Modales
     const [editingTenant, setEditingTenant] = useState<SaasTenantSummary | null>(null)
     const [payingTenant, setPayingTenant] = useState<SaasTenantSummary | null>(null)
+    const [muelaTenant, setMuelaTenant] = useState<SaasTenantSummary | null>(null)
 
     const [isPending, startTransition] = useTransition()
 
@@ -204,6 +207,11 @@ export function TenantsTable({ tenants, onRefresh }: TenantsTableProps) {
                                                             <span className="font-bold text-white group-hover:text-cyan-300 transition-colors">
                                                                 {t.nombre}
                                                             </span>
+                                                            {t.addon_muela && (
+                                                                <span className="inline-flex items-center gap-1 rounded-full border border-cyan-500/30 bg-cyan-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-cyan-300" title="Add-on Muela activo">
+                                                                    <Mic className="w-2.5 h-2.5" /> Muela
+                                                                </span>
+                                                            )}
                                                         </div>
                                                         <div className="flex items-center gap-2 mt-0.5">
                                                             <span className="font-mono text-[11px] text-cyan-400/90 font-medium">
@@ -316,6 +324,16 @@ export function TenantsTable({ tenants, onRefresh }: TenantsTableProps) {
                                                         )}
                                                     </button>
 
+                                                    {/* Muela (add-on de voz) */}
+                                                    <button
+                                                        onClick={() => setMuelaTenant(t)}
+                                                        className={`p-1.5 rounded-lg border transition-colors ${t.addon_muela ? 'bg-cyan-500/10 text-cyan-300 border-cyan-500/30 hover:bg-cyan-500/20' : 'bg-slate-800 text-slate-400 border-white/10 hover:bg-slate-700 hover:text-white'}`}
+                                                        title="Muela: activar add-on y tope diario"
+                                                        aria-label={`Muela de ${t.nombre}`}
+                                                    >
+                                                        <Mic className="w-3.5 h-3.5" />
+                                                    </button>
+
                                                     {/* Ajustes de Cobro */}
                                                     <button
                                                         onClick={() => setEditingTenant(t)}
@@ -343,6 +361,18 @@ export function TenantsTable({ tenants, onRefresh }: TenantsTableProps) {
                     onClose={() => setEditingTenant(null)}
                     onSuccess={() => {
                         setEditingTenant(null)
+                        onRefresh()
+                    }}
+                />
+            )}
+
+            {muelaTenant && (
+                <TenantMuelaModal
+                    tenant={muelaTenant}
+                    isOpen={!!muelaTenant}
+                    onClose={() => setMuelaTenant(null)}
+                    onSuccess={() => {
+                        setMuelaTenant(null)
                         onRefresh()
                     }}
                 />

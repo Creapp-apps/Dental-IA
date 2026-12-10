@@ -10,6 +10,7 @@ import { getLandingConfigAdmin } from '@/lib/actions/landing'
 import { NotificationProvider } from '@/components/providers/NotificationProvider'
 import { ChatAtencionAlert } from '@/components/providers/ChatAtencionAlert'
 import { TurnoWebAlert } from '@/components/providers/TurnoWebAlert'
+import { MuelaAsistente } from '@/components/muela/MuelaAsistente'
 import { getCurrentTenant, getCurrentUsuario, getTodayOperationalSummary } from '@/lib/supabase/queries'
 import { getBillingConfig } from '@/lib/actions/billing'
 import { BillingGuard } from '@/components/providers/BillingGuard'
@@ -51,10 +52,11 @@ export default async function AdminLayout({
         redirect('/login')
     }
 
-    const [usuario, todaySummary, config] = await Promise.all([
+    const [usuario, todaySummary, config, tenantActual] = await Promise.all([
         getCurrentUsuario(),
         getTodayOperationalSummary(),
-        getLandingConfigAdmin()
+        getLandingConfigAdmin(),
+        getCurrentTenant()
     ])
 
     if (!usuario) {
@@ -133,6 +135,7 @@ export default async function AdminLayout({
                         <SessionResumeHandler themeColor={primaryStr} />
                         <ChatAtencionAlert tenantId={usuario.tenant_id} />
                         <TurnoWebAlert tenantId={usuario.tenant_id} />
+                        {tenantActual?.addon_muela && <MuelaAsistente />}
                         {avisosVencimientoActivos && (
                             <BillingDueModalToast
                                 tenantId={usuario.tenant_id}

@@ -100,7 +100,7 @@ export const getCurrentTenant = cache(async () => {
     const admin = getAdmin()
     const { data } = await admin
         .from('tenants')
-        .select('id, slug, nombre, logo_url')
+        .select('id, slug, nombre, logo_url, addon_muela')
         .eq('id', tenantId)
         .maybeSingle()
 

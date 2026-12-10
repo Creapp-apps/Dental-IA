@@ -2,6 +2,10 @@
 
 import { createAdminClient } from '@/lib/supabase/admin'
 import { assertSuperadmin } from '@/lib/auth/actor'
+import { esUuid, validarConfigMuela } from '@/lib/muela/config-core'
+import { hoyEnAR } from '@/lib/receso/receso-core'
+import { sumarDias } from '@/lib/muela/muela-core'
+import { topeDiarioEfectivo } from '@/lib/muela/limites-core'
 import { revalidatePath } from 'next/cache'
 
 function getAdmin() {
@@ -45,6 +49,9 @@ export interface SaasTenantSummary {
     email_contacto?: string | null
     telefono?: string | null
     color_primario?: string | null
+    /** Add-on Muela (asistente de voz) y su tope diario propio (null = el estándar). */
+    addon_muela: boolean
+    muela_tope_diario: number | null
     billing: TenantBillingInfo
     stats: {
         totalPacientes: number
@@ -196,6 +203,8 @@ export async function getSaasOverview(): Promise<{
             email_contacto: t.email_contacto,
             telefono: t.telefono,
             color_primario: t.color_primario,
+            addon_muela: t.addon_muela === true,
+            muela_tope_diario: typeof t.muela_tope_diario === 'number' ? t.muela_tope_diario : null,
             billing,
             stats: {
                 totalPacientes: tenantPacs,
@@ -592,5 +601,51 @@ export async function crearNuevoTenantSaaS(data: {
             email: data.adminEmail.trim().toLowerCase(),
             password
         }
+    }
+}
+
+/**
+ * Muela por consultorio (solo superadmin): activa/desactiva el add-on y fija el tope diario de comandos.
+ * Usa service_role a propósito: `addon_muela` y `muela_tope_diario` están protegidas por el trigger de la
+ * migración 059 contra cualquier usuario del consultorio.
+ */
+export async function actualizarMuelaTenant(tenantId: string, config: { addon: boolean; topeDiario: number | null | string }): Promise<{ success: boolean; error?: string }> {
+    try {
+        await assertSuperadmin()
+        if (!esUuid(tenantId)) return { success: false, error: 'Consultorio inválido.' }
+        const v = validarConfigMuela({ addon: config?.addon, topeDiario: config?.topeDiario })
+        if (!v.ok) return { success: false, error: v.error }
+
+        const supabase = getAdmin()
+        const { data, error } = await supabase
+            .from('tenants')
+            .update({ addon_muela: v.addon, muela_tope_diario: v.topeDiario })
+            .eq('id', tenantId)
+            .select('id')
+        if (error) return { success: false, error: error.message }
+        if (!data?.length) return { success: false, error: 'No se encontró el consultorio.' }
+
+        revalidatePath('/superadmin')
+        return { success: true }
+    } catch (err: any) {
+        return { success: false, error: err?.message || 'No se pudo guardar.' }
+    }
+}
+
+/** Uso de Muela de un consultorio (hoy y últimos 30 días) para el modal del superadmin. */
+export async function getUsoMuelaTenant(tenantId: string): Promise<{ hoy: number; ultimos30: number; tope: number } | { error: string }> {
+    try {
+        await assertSuperadmin()
+        if (!esUuid(tenantId)) return { error: 'Consultorio inválido.' }
+        const supabase = getAdmin()
+        const hoy = hoyEnAR()
+        const [tenant, deHoy, de30] = await Promise.all([
+            supabase.from('tenants').select('muela_tope_diario').eq('id', tenantId).maybeSingle(),
+            supabase.from('muela_log').select('id', { count: 'exact', head: true }).eq('tenant_id', tenantId).gte('created_at', new Date(`${hoy}T00:00:00-03:00`).toISOString()),
+            supabase.from('muela_log').select('id', { count: 'exact', head: true }).eq('tenant_id', tenantId).gte('created_at', new Date(`${sumarDias(hoy, -29)}T00:00:00-03:00`).toISOString()),
+        ])
+        return { hoy: deHoy.count ?? 0, ultimos30: de30.count ?? 0, tope: topeDiarioEfectivo(tenant.data?.muela_tope_diario) }
+    } catch (err: any) {
+        return { error: err?.message || 'No se pudo leer el uso.' }
     }
 }

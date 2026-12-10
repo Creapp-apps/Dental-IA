@@ -103,6 +103,22 @@ export default function PrivacidadPage() {
 
                 <section>
                     <h2 className="text-xl font-bold text-slate-900 border-b border-slate-100 pb-2">
+                        3 bis. Asistente de voz «Muela» (módulo opcional)
+                    </h2>
+                    <p className="text-sm leading-relaxed text-slate-600 mt-3">
+                        Muela solo funciona en los consultorios que lo activan. Permite al personal pedirle, hablando o escribiendo, tareas de agenda (por ejemplo, agendar o cancelar un turno). Cuando está activo:
+                    </p>
+                    <ul className="list-disc pl-5 text-sm text-slate-600 space-y-1.5 mt-2">
+                        <li><strong>Qué se procesa:</strong> la orden que el personal dice o escribe. El audio se envía a un proveedor de inteligencia artificial únicamente para interpretar el pedido; <strong>Dental-IA no guarda el audio</strong>.</li>
+                        <li><strong>Proveedores de IA:</strong> utilizamos exclusivamente planes de API de pago, cuyas condiciones excluyen el uso de los datos enviados para entrenar sus modelos.</li>
+                        <li><strong>Qué se guarda:</strong> el texto de lo que Muela entendió y las acciones que propuso, para auditoría y mejora del servicio. Ese texto puede incluir nombres de pacientes, por lo que se elimina a los 90 días; solo se conservan por hasta 13 meses datos de uso sin texto (fecha, resultado y tiempos). El registro de los cambios efectivamente realizados en la agenda se conserva como auditoría.</li>
+                        <li><strong>Control humano:</strong> Muela nunca agenda, mueve ni cancela un turno sin que la persona lo confirme, y cada profesional solo puede operar sobre su propia agenda y sus pacientes asignados cuando el consultorio lo habilita.</li>
+                        <li><strong>Pantalla del consultorio:</strong> si el consultorio proyecta lo que hace Muela en una pantalla, esta muestra los pacientes con el nombre abreviado, y nunca teléfonos, documentos, notas ni datos clínicos. La ubicación de la pantalla es responsabilidad del consultorio.</li>
+                    </ul>
+                </section>
+
+                <section>
+                    <h2 className="text-xl font-bold text-slate-900 border-b border-slate-100 pb-2">
                         4. Finalidad del Tratamiento de Datos
                     </h2>
                     <p className="text-sm leading-relaxed text-slate-600 mt-3">

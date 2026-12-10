@@ -3,7 +3,7 @@
 import { useState, useTransition, useEffect, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Building2, Users, CreditCard, Clock, CalendarCheck, Save, Plus, Check, X, Pencil, Globe, Blocks, Camera, Trash, Key, Volume2, ChevronDown, ChevronUp, Stethoscope, Sparkles, MapPin, Mail, Phone, Info, Sun, Moon, Eye, EyeOff, SlidersHorizontal, AlertTriangle, Banknote, Megaphone } from 'lucide-react'
+import { Building2, Users, CreditCard, Clock, CalendarCheck, Save, Plus, Check, X, Pencil, Globe, Blocks, Camera, Trash, Key, Volume2, ChevronDown, ChevronUp, Stethoscope, Sparkles, MapPin, Mail, Phone, Info, Sun, Moon, Eye, EyeOff, SlidersHorizontal, AlertTriangle, Banknote, Megaphone, Mic } from 'lucide-react'
 import { GlassButton } from '@/components/ui/glass-button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -25,6 +25,8 @@ import { TabIntegraciones } from '@/components/config/TabIntegraciones'
 import type { LandingConfig } from '@/lib/types/landing'
 import { createClient } from '@/lib/supabase/client'
 import { rutaTenant } from '@/lib/storage/rutas'
+import { actualizarMuelaProfesionalesAgendan, getUsoMuela } from '@/lib/actions/muela'
+import type { ResumenUso } from '@/lib/muela/uso-core'
 import { AvatarCropperModal } from '@/components/ui/avatar-cropper'
 import { Calendar } from '@/components/ui/calendar'
 import { es } from 'react-day-picker/locale'
@@ -41,6 +43,7 @@ type TabId =
     | 'mi_web'
     | 'promociones'
     | 'integraciones'
+    | 'muela'
 
 interface NavItem {
     id: TabId
@@ -102,6 +105,7 @@ export function ConfigView({ tenant, profesionales, obrasSociales, tiposTratamie
                 { id: 'mi_web', label: 'Mi Portal Web', shortLabel: 'Mi Web', icon: Globe, desc: 'Landing pública y marca' },
                 { id: 'promociones', label: 'Promociones', shortLabel: 'Promos', icon: Megaphone, desc: 'Anuncio de bienvenida en tu web' },
                 { id: 'integraciones', label: 'Integraciones', shortLabel: 'Conexiones', icon: Blocks, desc: 'WhatsApp Cloud, MP y Calendar' },
+                ...(tenant?.addon_muela ? [{ id: 'muela' as const, label: 'Muela (asistente de voz)', shortLabel: 'Muela', icon: Mic, desc: 'Quién puede agendar por voz' }] : []),
             ]
         }
     ]
@@ -222,6 +226,7 @@ export function ConfigView({ tenant, profesionales, obrasSociales, tiposTratamie
                             </>
                         )}
                         {tab === 'reservas_online' && <TabReservasOnline tenant={tenant} />}
+                        {tab === 'muela' && tenant?.addon_muela && <TabMuela tenant={tenant} />}
                         {tab === 'sonidos' && <TabSonidos />}
                         {tab === 'pagos' && <TabPagos tenant={tenant} />}
                         {tab === 'mi_web' && landingConfig && <TabMiWeb config={landingConfig} slug={slug} />}
@@ -2270,6 +2275,156 @@ function TabReservasOnline({ tenant }: { tenant: any }) {
                         />
                     </button>
                 </div>
+            </div>
+        </div>
+    )
+}
+
+// ── Muela (asistente de voz) ─────────────────────────────────────
+// Solo aparece si el consultorio tiene el add-on. Diseño: docs/superpowers/specs/2026-12-09-muela-asistente-voz-design.md
+function TabMuela({ tenant }: { tenant: any }) {
+    const [isPending, startTransition] = useTransition()
+    const [profesionalesAgendan, setProfesionalesAgendan] = useState<boolean>(tenant?.muela_profesionales_agendan === true)
+    const [uso, setUso] = useState<ResumenUso | null>(null)
+    const [usoError, setUsoError] = useState<string | null>(null)
+
+    useEffect(() => {
+        let cancelado = false
+        getUsoMuela().then((r) => {
+            if (cancelado) return
+            if ('resumen' in r) setUso(r.resumen)
+            else setUsoError(r.error)
+        }).catch(() => { if (!cancelado) setUsoError('No se pudo leer el uso de Muela.') })
+        return () => { cancelado = true }
+    }, [])
+
+    function cambiar(valor: boolean) {
+        setProfesionalesAgendan(valor)
+        startTransition(async () => {
+            const res = await actualizarMuelaProfesionalesAgendan(valor)
+            if (res?.error) {
+                setProfesionalesAgendan(!valor)
+                glassAlert.error({ title: 'No se pudo guardar', description: res.error })
+            }
+        })
+    }
+
+    return (
+        <div className="space-y-6">
+            <div>
+                <h2 className="text-lg font-semibold text-foreground">Muela, asistente de voz</h2>
+                <p className="text-sm text-muted-foreground mt-1">
+                    Administración puede pedirle a Muela que agende, mueva o cancele turnos hablando. Toda escritura queda como propuesta y se confirma antes de hacerse.
+                </p>
+            </div>
+
+            <div className="glass rounded-xl p-4 sm:p-5 space-y-4">
+                <div className="flex items-start justify-between gap-4">
+                    <div className="space-y-1">
+                        <p className="text-sm font-semibold text-foreground">
+                            Los profesionales agendan a sus pacientes
+                        </p>
+                        <p className="text-xs text-muted-foreground max-w-prose">
+                            Activado, cada profesional puede pedirle a Muela que agende a SUS pacientes (los que tiene asignados)
+                            en SU agenda, y que mueva o cancele SUS turnos. No puede tocar la agenda ni los pacientes de otro profesional.
+                            Desactivado, los profesionales solo le piden ver su agenda.
+                        </p>
+                    </div>
+
+                    <button
+                        type="button"
+                        role="switch"
+                        aria-checked={profesionalesAgendan}
+                        aria-label="Los profesionales agendan a sus pacientes"
+                        disabled={isPending}
+                        onClick={() => cambiar(!profesionalesAgendan)}
+                        className={cn(
+                            'relative h-6 w-11 shrink-0 rounded-full transition-colors cursor-pointer disabled:opacity-60',
+                            profesionalesAgendan ? 'bg-primary' : 'bg-muted-foreground/30'
+                        )}
+                    >
+                        <span
+                            className={cn(
+                                'absolute top-0.5 h-5 w-5 rounded-full bg-white shadow-sm transition-transform',
+                                profesionalesAgendan ? 'translate-x-[22px]' : 'translate-x-0.5'
+                            )}
+                        />
+                    </button>
+                </div>
+            </div>
+
+            <PanelUsoMuela uso={uso} error={usoError} />
+        </div>
+    )
+}
+
+function PanelUsoMuela({ uso, error }: { uso: ResumenUso | null; error: string | null }) {
+    if (error) return <p className="text-sm text-muted-foreground">{error}</p>
+    if (!uso) return <p className="text-sm text-muted-foreground">Cargando el uso de Muela…</p>
+
+    const colorBarra = uso.nivel === 'limite' ? 'bg-red-500' : uso.nivel === 'aviso' ? 'bg-amber-500' : 'bg-primary'
+    const maxDia = Math.max(1, ...uso.porDia.map((d) => d.total))
+    const filaRes: Array<[string, number]> = [
+        ['Resueltos', uso.resultados.ok + uso.resultados.propuesta],
+        ['Con preguntas de vuelta', uso.resultados.pregunta],
+        ['Rechazados', uso.resultados.rechazado],
+        ['Con error', uso.resultados.error],
+    ]
+    const seg = (ms: number | null) => (ms === null ? '—' : `${(ms / 1000).toFixed(1)} s`)
+
+    return (
+        <div className="glass rounded-xl p-4 sm:p-5 space-y-5">
+            <div>
+                <h3 className="text-sm font-semibold text-foreground">Uso de Muela</h3>
+                <p className="text-xs text-muted-foreground mt-0.5">Comandos de voz y texto de todo el equipo.</p>
+            </div>
+
+            <div className="space-y-1.5">
+                <div className="flex items-baseline justify-between text-sm">
+                    <span className="font-medium text-foreground">Hoy</span>
+                    <span className="tabular-nums text-muted-foreground"><strong className="text-foreground">{uso.hoy}</strong> de {uso.tope}</span>
+                </div>
+                <div className="h-2.5 w-full overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuenow={uso.porcentajeHoy} aria-valuemin={0} aria-valuemax={100} aria-label="Uso diario de Muela">
+                    <div className={cn('h-full rounded-full transition-all', colorBarra)} style={{ width: `${uso.porcentajeHoy}%` }} />
+                </div>
+                {uso.nivel !== 'normal' && (
+                    <p className={cn('text-xs', uso.nivel === 'limite' ? 'text-red-600' : 'text-amber-600')}>
+                        {uso.nivel === 'limite' ? 'Llegaron al límite de hoy. Vuelve a estar disponible mañana.' : 'Falta poco para el límite de hoy.'}
+                    </p>
+                )}
+            </div>
+
+            <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                {([['Últimos 7 días', uso.ultimos7], ['Últimos 30 días', uso.ultimos30], ['Por voz', uso.entradas.audio], ['Escritos', uso.entradas.texto]] as Array<[string, number]>).map(([t, v]) => (
+                    <div key={t} className="rounded-lg bg-muted/50 px-3 py-2">
+                        <dt className="text-[11px] text-muted-foreground">{t}</dt>
+                        <dd className="text-lg font-semibold tabular-nums text-foreground">{v}</dd>
+                    </div>
+                ))}
+            </dl>
+
+            <div>
+                <p className="mb-2 text-xs font-medium text-muted-foreground">Comandos por día (últimos 14 días)</p>
+                <div className="flex h-20 items-end gap-1" role="img" aria-label={`Comandos por día: ${uso.porDia.map((d) => d.total).join(', ')}`}>
+                    {uso.porDia.map((d) => (
+                        <div key={d.fecha} className="flex flex-1 flex-col items-center justify-end gap-1" title={`${d.fecha}: ${d.total}`}>
+                            <div className="w-full rounded-t bg-primary/70" style={{ height: `${Math.max(d.total ? 6 : 2, (d.total / maxDia) * 100)}%`, opacity: d.total ? 1 : 0.25 }} />
+                        </div>
+                    ))}
+                </div>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+                <ul className="space-y-1 text-sm">
+                    {filaRes.map(([t, v]) => (
+                        <li key={t} className="flex justify-between"><span className="text-muted-foreground">{t}</span><span className="tabular-nums font-medium">{v}</span></li>
+                    ))}
+                </ul>
+                <ul className="space-y-1 text-sm">
+                    <li className="flex justify-between"><span className="text-muted-foreground">Tiempo de respuesta típico</span><span className="tabular-nums font-medium">{seg(uso.latenciaP50)}</span></li>
+                    <li className="flex justify-between"><span className="text-muted-foreground">En el 5 % más lento</span><span className="tabular-nums font-medium">{seg(uso.latenciaP95)}</span></li>
+                    <li className="flex justify-between"><span className="text-muted-foreground">Texto procesado (tokens)</span><span className="tabular-nums font-medium">{(uso.tokensIn + uso.tokensOut).toLocaleString('es-AR')}</span></li>
+                </ul>
             </div>
         </div>
     )

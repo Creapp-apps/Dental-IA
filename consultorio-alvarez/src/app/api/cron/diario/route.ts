@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { limpiarTituloProfesional } from '@/lib/utils'
 import { getWhatsAppCredentialsForTenant } from '@/lib/whatsapp'
+import { ejecutarRetencionMuela, type ResultadoRetencion } from '@/lib/muela/retencion'
 
 export async function GET(request: NextRequest) {
     return handleDailyCron(request)
@@ -28,7 +29,8 @@ async function handleDailyCron(request: NextRequest) {
         const results = {
             cumpleanos: [] as any[],
             seguimiento: [] as any[],
-            chatsCerrados: { atendiendo: 0, pendiente: 0 }
+            chatsCerrados: { atendiendo: 0, pendiente: 0 },
+            muelaRetencion: null as ResultadoRetencion | null
         }
 
         // ==========================================
@@ -305,6 +307,17 @@ async function handleDailyCron(request: NextRequest) {
             console.log(`🗂️ Chats auto-cerrados → atendiendo(48h): ${results.chatsCerrados.atendiendo}, pendiente(7d): ${results.chatsCerrados.pendiente}`)
         } catch (cerrErr: any) {
             console.error('❌ Error en auto-cierre de chats:', cerrErr?.message)
+        }
+
+        // ==========================================
+        // PROCESO 4: RETENCIÓN DE DATOS DE MUELA
+        // ==========================================
+        try {
+            results.muelaRetencion = await ejecutarRetencionMuela(admin)
+            if (results.muelaRetencion.errores.length > 0) console.error('❌ Retención de Muela con errores:', results.muelaRetencion.errores)
+            else console.log('🧹 Retención de Muela:', results.muelaRetencion)
+        } catch (retErr: any) {
+            console.error('❌ Error en la retención de Muela:', retErr?.message)
         }
 
         return NextResponse.json({ success: true, results })
