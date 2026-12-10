@@ -56,7 +56,7 @@ Rama de trabajo: `feature/muela-modo-tv`. Verificación estándar de cada tarea:
 
 ---
 
-### Tarea 1: Migración 063
+### Task 1: Migración 063
 
 **Files:**
 - Create: `supabase/migrations/063_muela_tv.sql`, `supabase/migrations/063_muela_tv_rollback.sql`
@@ -74,7 +74,7 @@ Rama de trabajo: `feature/muela-modo-tv`. Verificación estándar de cada tarea:
 
 ---
 
-### Tarea 2: Núcleo puro `tv-core.ts`
+### Task 2: Núcleo puro `tv-core.ts`
 
 **Files:**
 - Create: `src/lib/muela/tv-core.ts`; Test: `src/lib/muela/tv-core.test.ts`
@@ -99,7 +99,7 @@ Rama de trabajo: `feature/muela-modo-tv`. Verificación estándar de cada tarea:
 
 ---
 
-### Tarea 3: Vinculación en el servidor (`tv-vinculo.ts`)
+### Task 3: Vinculación en el servidor (`tv-vinculo.ts`)
 
 **Files:**
 - Create: `src/lib/muela/tv-vinculo.ts`; Test: `src/lib/muela/tv-vinculo.test.ts`; Modify: `package.json` (dependencias `qrcode`, `@types/qrcode`).
@@ -127,7 +127,7 @@ Rama de trabajo: `feature/muela-modo-tv`. Verificación estándar de cada tarea:
 
 ---
 
-### Tarea 4: Pase y eventos (`tv-eventos.ts`) + doble escritura en `pantalla.ts`
+### Task 4: Pase y eventos (`tv-eventos.ts`) + doble escritura en `pantalla.ts`
 
 **Files:**
 - Create: `src/lib/muela/tv-eventos.ts`; Test: `src/lib/muela/tv-eventos.test.ts`
@@ -158,7 +158,7 @@ Rama de trabajo: `feature/muela-modo-tv`. Verificación estándar de cada tarea:
 
 ---
 
-### Tarea 5: Ficha por pase (`tv-ficha.ts`)
+### Task 5: Ficha por pase (`tv-ficha.ts`)
 
 **Files:**
 - Create: `src/lib/muela/tv-ficha.ts`; Test: `src/lib/muela/tv-ficha.test.ts`
@@ -173,7 +173,7 @@ Rama de trabajo: `feature/muela-modo-tv`. Verificación estándar de cada tarea:
 
 ---
 
-### Tarea 6: Rutas `/api/tv/*`
+### Task 6: Rutas `/api/tv/*`
 
 **Files:**
 - Create: `src/app/api/tv/vinculo/route.ts`, `src/app/api/tv/vinculo/estado/route.ts`, `src/app/api/tv/eventos/route.ts`, `src/app/api/tv/ficha/route.ts`; Test: `src/app/api/tv/rutas.test.ts`
@@ -192,7 +192,7 @@ Rama de trabajo: `feature/muela-modo-tv`. Verificación estándar de cada tarea:
 
 ---
 
-### Tarea 7: Página `/tv`
+### Task 7: Página `/tv`
 
 **Files:**
 - Create: `src/lib/muela/tv-pagina.ts`, `src/app/tv/route.ts`; Test: `src/lib/muela/tv-pagina.test.ts`
@@ -211,7 +211,7 @@ Rama de trabajo: `feature/muela-modo-tv`. Verificación estándar de cada tarea:
 
 ---
 
-### Tarea 8: `tv.js` — núcleo puro (reductor y utilidades) + guarda de sintaxis
+### Task 8: `tv.js` — núcleo puro (reductor y utilidades) + guarda de sintaxis
 
 **Files:**
 - Create: `public/tv/tv.js`; Test: `src/lib/muela/tv-js-nucleo.test.ts`, `src/lib/muela/tv-js-sintaxis.test.ts`
@@ -230,7 +230,7 @@ Rama de trabajo: `feature/muela-modo-tv`. Verificación estándar de cada tarea:
 
 ---
 
-### Tarea 9: `tv.js` — escenas (HTML como texto)
+### Task 9: `tv.js` — escenas (HTML como texto)
 
 **Files:**
 - Modify: `public/tv/tv.js`; Test: `src/lib/muela/tv-js-escenas.test.ts`
@@ -247,7 +247,7 @@ Rama de trabajo: `feature/muela-modo-tv`. Verificación estándar de cada tarea:
 
 ---
 
-### Tarea 10: `tv.js` — red, vinculación y ciclo de vida
+### Task 10: `tv.js` — red, vinculación y ciclo de vida
 
 **Files:**
 - Modify: `public/tv/tv.js`; Test: `src/lib/muela/tv-js-red.test.ts`
@@ -271,7 +271,7 @@ Rama de trabajo: `feature/muela-modo-tv`. Verificación estándar de cada tarea:
 
 ---
 
-### Tarea 11: `tv.css`
+### Task 11: `tv.css`
 
 **Files:**
 - Create: `public/tv/tv.css`; Test: `src/lib/muela/tv-css.test.ts`
@@ -285,7 +285,7 @@ Rama de trabajo: `feature/muela-modo-tv`. Verificación estándar de cada tarea:
 
 ---
 
-### Tarea 12: Administración (acciones, página `/muela/vincular`, tarjeta en Configuración)
+### Task 12: Administración (acciones, página `/muela/vincular`, tarjeta en Configuración)
 
 **Files:**
 - Create: `src/lib/actions/muela-tv.ts`, `src/app/(admin)/muela/vincular/page.tsx`, `src/components/muela/VincularPantallaForm.tsx`, `src/components/config/PantallasTV.tsx`; Test: `src/lib/actions/muela-tv.test.ts`, `src/components/config/PantallasTV.test.ts`
@@ -305,7 +305,7 @@ Rama de trabajo: `feature/muela-modo-tv`. Verificación estándar de cada tarea:
 
 ---
 
-### Tarea 13: Retención de eventos y vínculos
+### Task 13: Retención de eventos y vínculos
 
 **Files:**
 - Modify: `src/lib/muela/retencion.ts` (`ejecutarRetencionMuela`, `ResultadoRetencion`), `src/lib/muela/retencion.test.ts`
@@ -318,7 +318,7 @@ Rama de trabajo: `feature/muela-modo-tv`. Verificación estándar de cada tarea:
 
 ---
 
-### Tarea 14: Cierre, documentación y prueba real
+### Task 14: Cierre, documentación y prueba real
 
 **Files:**
 - Modify: `docs/superpowers/plans/2026-12-10-muela-HANDOFF.md` (agregar §14 "Modo TV": qué es, rutas, tablas, cómo vincular, cómo revocar, guardas de compatibilidad, qué falta)
