@@ -1,0 +1,209 @@
+/*
+ * Muela — modo TV. Hoja de estilos escrita a mano para navegadores de smart TV viejos (motor ~Chrome 51).
+ * Reglas que vigila el test tv-css.test.ts: sin gap, clamp(), min()/max(), color-mix(), @layer, @property, :is(), :where(),
+ * aspect-ratio, inset, transform individual ni recursos externos; unidades rem/%/vh/vw (px solo en bordes de 1–2 px);
+ * toda variable CSS con valor de respaldo y precedida de un valor fijo.
+ * Escala: tv.js fija el tamaño raíz en 1 % del ancho de la pantalla, así 1 rem = 1 vw en cualquier resolución.
+ */
+
+html { font-size: 1vw; }
+
+.tv {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background: #070d1a;
+    color: #fff;
+    font-family: -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+}
+
+/* ── Barra superior ── */
+.encabezado {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 2.4vh 4vw 0 4vw;
+}
+.marca { display: flex; align-items: center; min-width: 0; }
+.logo { height: 4.2rem; width: auto; margin-right: 1.4rem; border-radius: .6rem; }
+.consultorio { font-size: 2.1rem; font-weight: 600; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.estado-conexion { display: flex; align-items: center; font-size: 1.15rem; color: rgba(255, 255, 255, .55); white-space: nowrap; }
+.punto-conexion { display: inline-block; width: .8rem; height: .8rem; margin-right: .6rem; border-radius: 50%; background: #f59e0b; }
+.estado-conexion.ok .punto-conexion { background: #10b981; }
+
+.principal {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 0 4vw 4vh 4vw;
+}
+
+/* ── Escenas ── */
+@keyframes entrada { from { opacity: 0; transform: translateY(1.2rem); } to { opacity: 1; transform: none; } }
+@keyframes barra { 0%, 100% { transform: scaleY(.25); } 50% { transform: scaleY(1); } }
+@keyframes pulso { 0%, 100% { box-shadow: 0 0 0 0 rgba(37, 99, 235, .55); } 50% { box-shadow: 0 0 0 1.8rem rgba(37, 99, 235, 0); } }
+@keyframes punto { 0%, 80%, 100% { opacity: .25; transform: scale(.8); } 40% { opacity: 1; transform: scale(1); } }
+@keyframes check { from { transform: scale(0); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+.escena { width: 100%; max-width: 70rem; text-align: center; animation: entrada .45s ease-out both; }
+.reposo, .escuchando, .pensando { max-width: 60rem; }
+.transcripcion { margin: 0 0 3vh 0; max-width: 80vw; font-size: 1.5rem; color: rgba(255, 255, 255, .55); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.texto-grande { margin: 0; font-size: 2.6rem; font-weight: 500; line-height: 1.25; }
+.transcripcion-grande { margin-bottom: 4vh; }
+.titulo { margin: 4vh 0 0 0; font-size: 2.6rem; font-weight: 600; }
+.nota { margin: 2vh 0 0 0; font-size: 1.5rem; color: rgba(255, 255, 255, .55); }
+.icono { display: block; width: 100%; height: 100%; fill: currentColor; }
+
+/* reposo */
+.circulo-mic {
+    width: 8rem;
+    height: 8rem;
+    margin: 0 auto 4vh auto;
+    padding: 2rem;
+    box-sizing: border-box;
+    border-radius: 50%;
+    background: rgba(37, 99, 235, .2);
+    background: rgba(37, 99, 235, .2);
+    color: #2563eb;
+    color: var(--p, #2563eb);
+    animation: pulso 2s ease-out infinite;
+}
+.reloj { margin: 0; font-size: 7.5rem; font-weight: 600; line-height: 1; }
+.dia { margin: 1.5vh 0 0 0; font-size: 2rem; color: rgba(255, 255, 255, .6); }
+.ayuda { margin: 6vh 0 0 0; font-size: 1.5rem; color: rgba(255, 255, 255, .45); }
+
+/* escuchando */
+.barras { height: 9rem; display: flex; align-items: center; justify-content: center; }
+.barra {
+    display: block;
+    width: .6rem;
+    margin: 0 .3rem;
+    border-radius: .3rem;
+    background: #2563eb;
+    background: var(--p, #2563eb);
+    transform-origin: center;
+    animation: barra 1.1s ease-in-out infinite;
+}
+
+/* pensando */
+.puntos { display: flex; justify-content: center; }
+.punto {
+    display: block;
+    width: 1.2rem;
+    height: 1.2rem;
+    margin: 0 .6rem;
+    border-radius: 50%;
+    background: #2563eb;
+    background: var(--p, #2563eb);
+    animation: punto 1.2s ease-in-out infinite;
+}
+
+/* respuesta, propuesta, avisos */
+.tarjeta { box-sizing: border-box; padding: 2.4rem 3rem; border: 1px solid rgba(255, 255, 255, .15); border-radius: 1.6rem; background: rgba(255, 255, 255, .05); }
+.escena > .tarjeta { max-width: 66rem; margin: 0 auto; }
+.tarjeta-error { border-color: rgba(248, 113, 113, .4); background: rgba(239, 68, 68, .1); }
+.tarjeta-propuesta { border-color: rgba(37, 99, 235, .5); border-color: rgba(37, 99, 235, .5); background: rgba(37, 99, 235, .1); }
+.opciones { margin: 2.4vh 0 0 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; justify-content: center; }
+.opcion { margin: .4rem; padding: .5rem 1.4rem; font-size: 1.8rem; border: 1px solid rgba(255, 255, 255, .2); border-radius: 2rem; background: rgba(255, 255, 255, .1); }
+.mensaje { max-width: 60rem; text-align: center; }
+
+/* agenda y ocupación */
+.lista { width: 100%; max-width: 62rem; margin: 0 auto; text-align: left; }
+.lista-titulo { margin: 0 0 .6rem 0; font-size: 3.2rem; font-weight: 600; }
+.lista-compacta .lista-titulo { font-size: 2.2rem; color: rgba(255, 255, 255, .8); }
+.lista-sub { margin: 0 0 2.4vh 0; font-size: 1.4rem; color: rgba(255, 255, 255, .5); }
+.vacio { margin: 0; font-size: 2.2rem; color: rgba(255, 255, 255, .7); }
+.turnos, .franjas { margin: 0; padding: 0; list-style: none; }
+.turno, .franja { display: flex; align-items: center; padding: 1.1rem 1.8rem; border: 1px solid rgba(255, 255, 255, .1); border-radius: 1.2rem; background: rgba(255, 255, 255, .05); }
+.turno + .turno, .franja + .franja { margin-top: 1.2vh; }
+.turno.resaltado { border-color: #2563eb; border-color: var(--p, #2563eb); background: rgba(37, 99, 235, .22); }
+.turno-hora { flex: none; width: 7.5rem; font-size: 2.2rem; font-weight: 600; }
+.turno-paciente { flex: 1; min-width: 0; font-size: 2rem; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.turno-detalle { flex: none; max-width: 28%; margin-left: 1.5rem; font-size: 1.3rem; color: rgba(255, 255, 255, .55); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.mas { margin-top: 1.2vh; padding: 0 1.8rem; font-size: 1.4rem; color: rgba(255, 255, 255, .45); }
+.franja-hora { font-size: 2.2rem; font-weight: 600; }
+.franja-prof { margin-left: 1.5rem; font-size: 1.4rem; color: rgba(255, 255, 255, .55); }
+
+/* ejecutado */
+.ejecutado { max-width: 66rem; text-align: left; }
+.ejecutado-cabecera { display: flex; align-items: center; margin-bottom: 3.5vh; }
+.ejecutado-cabecera .texto-grande { font-size: 2.3rem; font-weight: 600; }
+.check {
+    flex: none;
+    width: 5.2rem;
+    height: 5.2rem;
+    margin-right: 1.8rem;
+    padding: .9rem;
+    box-sizing: border-box;
+    border-radius: 50%;
+    background: #10b981;
+    color: #fff;
+    box-shadow: 0 0 3rem rgba(16, 185, 129, .45);
+    animation: check .5s ease-out both;
+}
+
+/* ── Ficha del paciente ── */
+.escena-ficha { max-width: none; }
+.ficha { display: flex; width: 94vw; height: 70vh; text-align: left; }
+.ficha-izq { display: flex; flex-direction: column; flex: none; width: 36%; margin-right: 1.6rem; min-height: 0; }
+.ficha-izq > .tarjeta { margin-bottom: 1.4vh; padding: 1.4vh 1.6rem; }
+.ficha-cabecera { flex: none; }
+.ficha-nombre { margin: 0; font-size: 2.3rem; font-weight: 600; line-height: 1.15; }
+.ficha-sub { margin: .4rem 0 0 0; font-size: 1.4rem; color: rgba(255, 255, 255, .6); }
+.bloque { display: flex; flex-direction: column; flex: none; min-height: 0; }
+.bloque.crece { flex: 1; margin-bottom: 0; }
+.bloque-titulo { margin: 0 0 .8vh 0; font-size: 1rem; font-weight: 600; letter-spacing: .08rem; text-transform: uppercase; color: rgba(255, 255, 255, .45); }
+.bloque-cuerpo { min-height: 0; overflow: hidden; font-size: 1.3rem; }
+.fila-turno { display: flex; margin: 0 0 .8vh 0; }
+.ft-fecha { flex: none; width: 8.6rem; font-weight: 600; }
+.fila-turno.previo .ft-fecha { font-weight: 400; color: rgba(255, 255, 255, .55); }
+.ft-hora { flex: none; margin-right: 1rem; color: rgba(255, 255, 255, .7); }
+.ft-detalle { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: rgba(255, 255, 255, .8); }
+.vacio-chico { margin: 0; color: rgba(255, 255, 255, .55); }
+.evo { padding-bottom: .8vh; margin-bottom: .8vh; border-bottom: 1px solid rgba(255, 255, 255, .1); }
+.evo:last-child { border-bottom: 0; }
+.evo-linea { display: flex; margin: 0; font-size: 1.25rem; }
+.evo-fecha { flex: none; margin-right: 1rem; font-weight: 600; }
+.evo-proc { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: rgba(255, 255, 255, .85); }
+.evo-piezas { flex: none; margin-left: 1rem; color: rgba(255, 255, 255, .5); }
+.evo-obs { margin: .2rem 0 0 0; max-height: 2.8rem; overflow: hidden; font-size: 1.05rem; line-height: 1.3; color: rgba(255, 255, 255, .55); }
+.ficha-der { display: flex; flex-direction: column; flex: 1; min-width: 0; justify-content: center; }
+.ficha-odonto-titulo { margin: 0 0 1.5vh 0; text-align: center; font-size: 1.5rem; font-weight: 500; color: rgba(255, 255, 255, .7); }
+
+/* odontograma (solo lectura) */
+.odonto { width: 100%; }
+.odonto-bloque + .odonto-bloque { margin-top: 2vh; }
+.odonto-etq { margin: 0 0 .4rem 0; text-align: center; font-size: 1rem; font-weight: 500; color: rgba(255, 255, 255, .6); }
+.arcada { display: flex; justify-content: center; }
+.divisor { display: block; width: 1px; margin: 0 .6rem; background: rgba(255, 255, 255, .25); }
+.linea-media { height: 1px; margin: 1.2vh 0; background: rgba(255, 255, 255, .2); }
+.diente { flex: none; width: 2.3rem; margin: 0 .17rem; text-align: center; }
+.odonto-chico .diente { width: 1.7rem; margin: 0 .1rem; }
+.diente-svg { display: block; width: 100%; height: auto; overflow: visible; }
+.diente-num { display: block; margin-top: .3vh; font-size: .8rem; font-weight: 600; line-height: 1; color: rgba(255, 255, 255, .65); }
+.odonto-chico .diente-num { font-size: .65rem; }
+.leyenda { display: flex; flex-wrap: wrap; justify-content: center; margin: 2vh 0 0 0; padding: 0; list-style: none; }
+.leyenda-item { display: flex; align-items: center; margin: .2rem .9rem; font-size: .95rem; color: rgba(255, 255, 255, .65); }
+.punto-estado { display: inline-block; width: .6rem; height: .6rem; margin-right: .4rem; border-radius: 50%; }
+
+/* ── Vinculación (QR) ── */
+.vinculo { position: absolute; top: 0; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+.vinculo-titulo { margin: 0 0 6vh 0; font-size: 4rem; font-weight: 600; }
+.vinculo-cuerpo { display: flex; align-items: center; justify-content: center; }
+.qr-caja { flex: none; width: 24rem; height: 24rem; box-sizing: border-box; padding: 1rem; margin-right: 5rem; border-radius: 1.4rem; background: #fff; }
+.qr-caja svg { display: block; width: 100%; height: 100%; }
+.vinculo-datos { text-align: left; }
+.vinculo-etq { margin: 0; font-size: 1.4rem; color: rgba(255, 255, 255, .55); text-transform: uppercase; letter-spacing: .1rem; }
+.vinculo-codigo { margin: .5rem 0 3vh 0; font-size: 5.5rem; font-weight: 700; letter-spacing: .3rem; }
+.pasos { margin: 0; padding: 0 0 0 2.2rem; font-size: 2rem; line-height: 1.7; color: rgba(255, 255, 255, .85); }
+
+/* ── Navegador demasiado viejo (lo pinta el detector de /tv) ── */
+.viejo { padding: 12vh 8vw; font-size: 2.4rem; line-height: 1.4; text-align: center; color: #fff; }

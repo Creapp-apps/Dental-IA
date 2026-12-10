@@ -327,6 +327,14 @@
     function renderMensajeTV(texto) {
         return '<div class="mensaje"><p class="texto-grande">' + esc(texto) + '</p></div>';
     }
+    /** Color del consultorio como variable CSS (--p). Solo un hexadecimal válido: nunca CSS arbitrario. */
+    function estiloColor(consultorio) {
+        return consultorio && /^#[0-9a-fA-F]{3,8}$/.test(consultorio.color || '') ? ' style="--p:' + consultorio.color + '"' : '';
+    }
+    /** Marco de la pantalla en uso: barra superior (consultorio y conexión) + contenido. */
+    function renderMarco(consultorio, conexion, interior) {
+        return '<div class="tv"' + estiloColor(consultorio) + '>' + renderEncabezado(consultorio, conexion) + '<main class="principal">' + interior + '</main></div>';
+    }
 
     /**
      * Arranca la tele con un entorno inyectado (en el navegador es el real; en los tests, uno falso con reloj y red simulados):
@@ -402,13 +410,13 @@
         function render() {
             var html;
             if (modo === 'vinculacion') {
-                html = vinculo ? renderVinculacion(vinculo) : renderMensajeTV(mensaje || 'Preparando la vinculación…');
+                html = '<div class="tv">' + (vinculo ? renderVinculacion(vinculo) : renderMensajeTV(mensaje || 'Preparando la vinculación…')) + '</div>';
             } else if (modo === 'mensaje') {
-                html = renderEncabezado(consultorio, conexion) + '<main class="principal">' + renderMensajeTV(mensaje) + '</main>';
+                html = renderMarco(consultorio, conexion, renderMensajeTV(mensaje));
             } else {
                 var ahora = ahoraMs();
-                html = renderEncabezado(consultorio, conexion) + '<main class="principal">' +
-                    renderEscena(vista, { hora: horaAR(ahora), dia: diaLargoAR(ahora), consultorio: consultorio, ficha: ficha, estadoFicha: estadoFicha, config: env.config }) + '</main>';
+                html = renderMarco(consultorio, conexion,
+                    renderEscena(vista, { hora: horaAR(ahora), dia: diaLargoAR(ahora), consultorio: consultorio, ficha: ficha, estadoFicha: estadoFicha, config: env.config }));
             }
             if (html !== ultimoHtml) {
                 var raiz = env.doc.getElementById('muela-tv');
@@ -621,6 +629,8 @@
         renderFicha: renderFicha,
         renderOdontograma: renderOdontograma,
         renderVinculacion: renderVinculacion,
+        renderMensajeTV: renderMensajeTV,
+        renderMarco: renderMarco,
         iniciar: iniciar,
         arrancar: arrancar
     };

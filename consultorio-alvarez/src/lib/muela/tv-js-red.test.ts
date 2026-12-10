@@ -354,6 +354,15 @@ describe('tamaño y reloj', () => {
         expect(e.pantalla.html).toContain('Muela está lista')
         tele.detener()
     })
+    it('el color del consultorio llega como variable CSS (--p) solo si es un color hexadecimal válido', () => {
+        tele = TV.iniciar(e.entorno)
+        e.ultima('/api/tv/eventos')!.responder(200, respuestaEventos([], 1))
+        expect(e.pantalla.html).toContain('<div class="tv" style="--p:#113569">')
+        e.ultima('/api/tv/eventos')!.responder(200, respuestaEventos([], 1, { consultorio: { nombre: 'X', logoUrl: null, color: 'red;background:url(//evil)' } }))
+        expect(e.pantalla.html).toContain('<div class="tv">')
+        expect(e.pantalla.html).not.toContain('evil')
+        tele.detener()
+    })
     it('Review Focus 5: un nombre de consultorio malicioso llega escapado a la pantalla', () => {
         tele = TV.iniciar(e.entorno)
         e.ultima('/api/tv/eventos')!.responder(200, respuestaEventos([], 1, { consultorio: { nombre: '<img src=x onerror=alert(1)>', logoUrl: null, color: null } }))
