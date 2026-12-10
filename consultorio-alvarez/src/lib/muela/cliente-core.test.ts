@@ -1,5 +1,32 @@
 import { describe, it, expect } from 'vitest'
-import { mensajeHttp, textoParaVoz, urlDestino } from './cliente-core'
+import { mensajeHttp, mensajeMicrofono, textoParaVoz, urlDestino } from './cliente-core'
+
+describe('mensajeMicrofono', () => {
+    const err = (name: string, message = '') => Object.assign(new Error(message), { name })
+    it('permiso denegado: dice cómo habilitarlo', () => {
+        expect(mensajeMicrofono(err('NotAllowedError'))).toMatch(/permiso/i)
+        expect(mensajeMicrofono(err('SecurityError'))).toMatch(/permiso/i)
+    })
+    it('sin micrófono', () => {
+        expect(mensajeMicrofono(err('NotFoundError'))).toMatch(/no encuentro un micr/i)
+        expect(mensajeMicrofono(err('OverconstrainedError'))).toMatch(/no encuentro un micr/i)
+    })
+    it('micrófono ocupado por otra app', () => {
+        expect(mensajeMicrofono(err('NotReadableError'))).toMatch(/otra app/i)
+        expect(mensajeMicrofono(err('AbortError'))).toMatch(/otra app/i)
+    })
+    it('navegador sin soporte (típico de abrir el link dentro de otra app): indica abrirlo en Safari/Chrome', () => {
+        expect(mensajeMicrofono(new Error('Tu navegador no permite grabar notas de voz'))).toMatch(/safari|chrome/i)
+    })
+    it('error desconocido: mensaje genérico con el nombre técnico para poder diagnosticar', () => {
+        expect(mensajeMicrofono(err('RaroError'))).toMatch(/RaroError/)
+        expect(mensajeMicrofono('algo')).toMatch(/escrib/i)
+        expect(mensajeMicrofono(undefined)).toMatch(/escrib/i)
+    })
+    it.each(['NotAllowedError', 'NotFoundError', 'NotReadableError', 'RaroError'])('%s: siempre ofrece escribir el pedido', (n) => {
+        expect(mensajeMicrofono(err(n))).toMatch(/escrib/i)
+    })
+})
 
 describe('urlDestino', () => {
     it('agenda y paciente', () => {

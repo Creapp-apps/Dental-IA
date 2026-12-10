@@ -17,6 +17,17 @@ export function mensajeHttp(status: number, fallback?: string): string {
     return fallback || 'Tuve un problema procesando el pedido. Probá de nuevo.'
 }
 
+/** Mensaje legible según por qué falló el micrófono (para que el usuario sepa qué hacer, no solo que falló). */
+export function mensajeMicrofono(e: unknown): string {
+    const nombre = e && typeof e === 'object' && 'name' in e ? String((e as { name: unknown }).name) : ''
+    const mensaje = e && typeof e === 'object' && 'message' in e ? String((e as { message: unknown }).message) : ''
+    if (nombre === 'NotAllowedError' || nombre === 'SecurityError') return 'No tengo permiso para usar el micrófono. Habilitalo en el navegador (ícono del candado) o escribí el pedido.'
+    if (nombre === 'NotFoundError' || nombre === 'OverconstrainedError') return 'No encuentro un micrófono en este dispositivo. Escribí el pedido.'
+    if (nombre === 'NotReadableError' || nombre === 'AbortError') return 'Otra app está usando el micrófono. Cerrala o escribí el pedido.'
+    if (/no permite grabar/i.test(mensaje)) return 'Este navegador no deja grabar audio. Abrí Muela directo en Safari o Chrome (no desde otra app) o escribí el pedido.'
+    return `No pude usar el micrófono${nombre && nombre !== 'Error' ? ` (${nombre})` : ''}. Escribí el pedido.`
+}
+
 /** Texto a leer en voz alta: sin símbolos raros y acotado para no hablar un minuto. */
 export function textoParaVoz(texto: string, max = 280): string {
     const limpio = texto.replace(/[*_`#]/g, '').replace(/\s+/g, ' ').trim()

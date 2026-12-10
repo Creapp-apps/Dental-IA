@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation'
 import { Check, Mic, Send, Square, Volume2, VolumeX, X, Loader2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { iniciarGrabacionVoz, type GrabadorVoz } from '@/lib/audio/grabador-voz'
-import { mensajeHttp, urlDestino } from '@/lib/muela/cliente-core'
+import { mensajeHttp, mensajeMicrofono, urlDestino } from '@/lib/muela/cliente-core'
 import { hablar } from '@/lib/muela/voz-cliente'
 import type { RespuestaMuela } from '@/lib/muela/orquestador'
 
@@ -185,14 +185,8 @@ export function MuelaAsistente() {
                 if (transcurridos >= MAX_SEGUNDOS) void detenerRef.current()
             }, 500)
         } catch (e) {
-            const denegado = e instanceof DOMException && (e.name === 'NotAllowedError' || e.name === 'SecurityError')
-            agregar({
-                de: 'muela',
-                texto: denegado
-                    ? 'No tengo permiso para usar el micrófono. Habilitalo en el navegador o escribí el pedido.'
-                    : 'No pude usar el micrófono en este dispositivo. Escribí el pedido.',
-                datos: { tipo: 'error', texto: '' },
-            })
+            console.error('[muela] micrófono:', e)
+            agregar({ de: 'muela', texto: mensajeMicrofono(e), datos: { tipo: 'error', texto: '' } })
             setEstado('reposo')
         }
     }, [agregar])
