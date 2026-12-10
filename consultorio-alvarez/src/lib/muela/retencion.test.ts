@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { ejecutarRetencionMuela, RETENCION_CONTENIDO_DIAS, RETENCION_FILAS_DIAS } from './retencion'
+import { RETENCION_TV_DIAS } from './tv-core'
 
 type Llamada = { tabla: string; op: string; args: unknown[]; filtros: Array<[string, unknown[]]> }
 function fakeAdmin(resultados: Record<string, { count?: number; error?: { message: string } | null } | 'explota'>) {
@@ -92,9 +93,45 @@ describe('ejecutarRetencionMuela', () => {
         expect(r.propuestasExpiradas).toBe(1)
     })
 
+    it('modo TV: borra los eventos de la tele de más de 1 día y los vínculos vencidos hace más de 1 día', async () => {
+        const { admin, llamadas } = fakeAdmin({ 'muela_tv_eventos.delete': { count: 40 }, 'muela_tv_vinculos.delete': { count: 6 } })
+        const r = await ejecutarRetencionMuela(admin, AHORA)
+        const ev = llamadas.find((l) => l.tabla === 'muela_tv_eventos' && l.op === 'delete')!
+        expect(ev.filtros).toContainEqual(['lt', ['created_at', dias(RETENCION_TV_DIAS)]])
+        const vin = llamadas.find((l) => l.tabla === 'muela_tv_vinculos' && l.op === 'delete')!
+        expect(vin.filtros).toContainEqual(['lt', ['expira_at', dias(RETENCION_TV_DIAS)]])
+        expect(r.tvEventosBorrados).toBe(40)
+        expect(r.tvVinculosBorrados).toBe(6)
+    })
+
+    it('modo TV: NUNCA toca las pantallas vinculadas (muela_tv_dispositivos): un pase solo se revoca a propósito', async () => {
+        const { admin, llamadas } = fakeAdmin({})
+        await ejecutarRetencionMuela(admin, AHORA)
+        expect(llamadas.filter((l) => l.tabla === 'muela_tv_dispositivos')).toHaveLength(0)
+    })
+
+    it('modo TV: si falla el borrado de eventos, el de vínculos y todos los pasos anteriores igual corren y el error queda registrado', async () => {
+        const { admin } = fakeAdmin({
+            'muela_tv_eventos.delete': { error: { message: 'tabla inexistente' } }, 'muela_tv_vinculos.delete': { count: 2 },
+            'muela_log.delete': { count: 4 }, 'muela_conversacion.delete': { count: 1 },
+        })
+        const r = await ejecutarRetencionMuela(admin, AHORA)
+        expect(r.errores).toEqual(['eventos de la tele: tabla inexistente'])
+        expect(r.tvVinculosBorrados).toBe(2)
+        expect(r.filasBorradas).toBe(4)
+        expect(r.borradoresBorrados).toBe(1)
+    })
+
+    it('modo TV: si el borrado de vínculos explota (excepción), tampoco corta nada', async () => {
+        const { admin } = fakeAdmin({ 'muela_tv_vinculos.delete': 'explota', 'muela_tv_eventos.delete': { count: 9 } })
+        const r = await ejecutarRetencionMuela(admin, AHORA)
+        expect(r.errores[0]).toMatch(/vínculos de la tele: red caída/)
+        expect(r.tvEventosBorrados).toBe(9)
+    })
+
     it('sin nada para limpiar devuelve ceros y sin errores', async () => {
         const { admin } = fakeAdmin({})
-        expect(await ejecutarRetencionMuela(admin, AHORA)).toEqual({ contenidoPurgado: 0, filasBorradas: 0, propuestasExpiradas: 0, borradoresBorrados: 0, errores: [] })
+        expect(await ejecutarRetencionMuela(admin, AHORA)).toEqual({ contenidoPurgado: 0, filasBorradas: 0, propuestasExpiradas: 0, borradoresBorrados: 0, tvEventosBorrados: 0, tvVinculosBorrados: 0, errores: [] })
         void vi
     })
 })
