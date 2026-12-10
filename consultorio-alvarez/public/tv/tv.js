@@ -12,6 +12,7 @@
         module.exports = factory();
     } else {
         root.MuelaTV = factory();
+        root.MuelaTV.arrancar();
     }
 })(typeof window !== 'undefined' ? window : this, function () {
     'use strict';
@@ -309,6 +310,300 @@
         return cita + cuerpoEscena(v, ctx);
     }
 
+
+    // ── La tele: vinculación por QR, consulta de eventos y ciclo de vida ──
+
+    var CLAVE_PASE = 'muelaTvPase';
+    var ESPERAS = [1000, 2000, 4000, 8000, 15000]; // espera creciente ante fallas de red
+
+    /** Pantalla de vinculación: QR + código + tres pasos. El SVG del QR lo genera nuestro servidor; igual se valida que parezca uno. */
+    function renderVinculacion(v) {
+        var qr = typeof v.qrSvg === 'string' && /^\s*<svg[\s>]/i.test(v.qrSvg) && !/<script|\son\w+\s*=|javascript:/i.test(v.qrSvg) ? v.qrSvg : '';
+        return '<div class="vinculo"><h1 class="vinculo-titulo">Vinculá esta pantalla</h1><div class="vinculo-cuerpo">' +
+            (qr ? '<div class="qr-caja">' + qr + '</div>' : '') +
+            '<div class="vinculo-datos"><p class="vinculo-etq">Código</p><p class="vinculo-codigo">' + esc(v.codigoFormateado) + '</p>' +
+            '<ol class="pasos"><li>Abrí Muela en tu celular</li><li>Escaneá el código</li><li>Confirmá</li></ol></div></div></div>';
+    }
+    function renderMensajeTV(texto) {
+        return '<div class="mensaje"><p class="texto-grande">' + esc(texto) + '</p></div>';
+    }
+
+    /**
+     * Arranca la tele con un entorno inyectado (en el navegador es el real; en los tests, uno falso con reloj y red simulados):
+     * { doc, ventana, xhr(), storage, setTimeout, clearTimeout, ahora(), recargar(), config }.
+     */
+    function iniciar(env) {
+        var detenido = false;
+        var pase = null;          // en memoria; localStorage es el respaldo para la próxima carga
+        var modo = 'inicio';      // 'vinculacion' | 'uso' | 'mensaje'
+        var vinculo = null;
+        var mensaje = null;
+        var conexion = 'conectando';
+        var consultorio = null;
+        var vista = REPOSO;
+        var cursor = null;        // último seq de evento recibido
+        var offset = 0;           // corrección del reloj de la tele con la hora del servidor
+        var fichaId = null;
+        var ficha = null;
+        var estadoFicha = 'cargando';
+        var pendienteRecarga = false;
+        var recargando = false;
+        var espera = 0;
+        var ultimoHtml = null;
+        var timers = {};
+        var enVuelo = [];
+
+        function ahoraMs() { return env.ahora() + offset; }
+
+        function programar(fn, ms) {
+            var id = env.setTimeout(function () {
+                delete timers[id];
+                if (!detenido) fn();
+            }, ms);
+            timers[id] = true;
+            return id;
+        }
+
+        // localStorage puede no existir o tirar error en algunos navegadores de tele: se usa memoria como respaldo.
+        function leerPase() { try { return env.storage.getItem(CLAVE_PASE) || null; } catch (err) { return null; } }
+        function guardarPase(p) { try { env.storage.setItem(CLAVE_PASE, p); } catch (err) { /* queda solo en memoria */ } }
+        function borrarPase() { try { env.storage.removeItem(CLAVE_PASE); } catch (err) { /* nada */ } }
+
+        function post(url, cuerpo, conPase, timeoutMs, cb) {
+            var x = env.xhr();
+            var listo = false;
+            function fin(status, json) {
+                if (listo) return;
+                listo = true;
+                enVuelo = enVuelo.filter(function (o) { return o !== x; });
+                if (!detenido) cb(status, json);
+            }
+            x.open('POST', url);
+            x.setRequestHeader('Content-Type', 'application/json');
+            if (conPase) x.setRequestHeader('Authorization', 'Bearer ' + conPase);
+            x.timeout = timeoutMs;
+            x.onload = function () {
+                var j = null;
+                try { j = JSON.parse(x.responseText); } catch (err) { j = null; }
+                fin(x.status, j);
+            };
+            x.onerror = function () { fin(0, null); };
+            x.ontimeout = function () { fin(0, null); };
+            enVuelo.push(x);
+            x.send(cuerpo === null ? undefined : JSON.stringify(cuerpo));
+        }
+
+        function proximaEspera() {
+            var ms = ESPERAS[Math.min(espera, ESPERAS.length - 1)];
+            espera++;
+            return ms;
+        }
+
+        function render() {
+            var html;
+            if (modo === 'vinculacion') {
+                html = vinculo ? renderVinculacion(vinculo) : renderMensajeTV(mensaje || 'Preparando la vinculación…');
+            } else if (modo === 'mensaje') {
+                html = renderEncabezado(consultorio, conexion) + '<main class="principal">' + renderMensajeTV(mensaje) + '</main>';
+            } else {
+                var ahora = ahoraMs();
+                html = renderEncabezado(consultorio, conexion) + '<main class="principal">' +
+                    renderEscena(vista, { hora: horaAR(ahora), dia: diaLargoAR(ahora), consultorio: consultorio, ficha: ficha, estadoFicha: estadoFicha, config: env.config }) + '</main>';
+            }
+            if (html !== ultimoHtml) {
+                var raiz = env.doc.getElementById('muela-tv');
+                if (raiz) {
+                    raiz.innerHTML = html;
+                    ultimoHtml = html;
+                }
+            }
+        }
+
+        // ── Vinculación ──
+        function arrancarVinculacion() {
+            modo = 'vinculacion';
+            vinculo = null;
+            mensaje = null;
+            pase = null;
+            consultorio = null;
+            vista = REPOSO;
+            ficha = null;
+            fichaId = null;
+            render();
+            pedirVinculo();
+        }
+        function pedirVinculo() {
+            post('/api/tv/vinculo', null, null, 10000, function (status, j) {
+                if (status === 200 && j && j.secreto) {
+                    espera = 0;
+                    vinculo = j;
+                    mensaje = null;
+                    render();
+                    programar(consultarEstado, 2000);
+                } else if (status === 429) {
+                    vinculo = null;
+                    mensaje = (j && j.error) || 'Demasiados intentos. Probá de nuevo en un rato.';
+                    render();
+                    programar(pedirVinculo, 30000);
+                } else {
+                    vinculo = null;
+                    mensaje = 'Reconectando…';
+                    render();
+                    programar(pedirVinculo, proximaEspera());
+                }
+            });
+        }
+        function consultarEstado() {
+            if (!vinculo) return;
+            post('/api/tv/vinculo/estado', { secreto: vinculo.secreto }, null, 10000, function (status, j) {
+                if (status === 200 && j) {
+                    if (j.estado === 'pendiente') {
+                        espera = 0;
+                        programar(consultarEstado, 2000);
+                    } else if (j.estado === 'aprobado' && j.pase) {
+                        pase = j.pase;
+                        guardarPase(j.pase);
+                        if (j.consultorio) consultorio = j.consultorio;
+                        vinculo = null;
+                        arrancarUso();
+                    } else {
+                        pedirVinculo(); // expirado o inválido: código nuevo
+                    }
+                } else {
+                    programar(consultarEstado, proximaEspera());
+                }
+            });
+        }
+
+        // ── Uso normal: consulta larga de eventos ──
+        function arrancarUso() {
+            modo = 'uso';
+            vista = REPOSO;
+            cursor = null;
+            conexion = 'conectando';
+            espera = 0;
+            render();
+            pedirEventos();
+        }
+        function pedirEventos() {
+            post('/api/tv/eventos', { desde: cursor }, pase, 25000, function (status, j) {
+                if (status === 200 && j) {
+                    recibirEventos(j);
+                } else if (status === 401) {
+                    borrarPase(); // pase revocado o inválido: hay que vincular de nuevo
+                    arrancarVinculacion();
+                } else if (status === 403 && j && j.sinAddon) {
+                    conexion = 'conectada';
+                    modo = 'mensaje';
+                    mensaje = 'Muela no está habilitado en este consultorio.';
+                    render();
+                    programar(pedirEventos, 30000);
+                } else {
+                    conexion = 'reconectando';
+                    render();
+                    programar(pedirEventos, proximaEspera());
+                }
+            });
+        }
+        function recibirEventos(j) {
+            espera = 0;
+            conexion = 'conectada';
+            modo = 'uso';
+            mensaje = null;
+            if (j.consultorio) consultorio = j.consultorio;
+            if (typeof j.ahora === 'number') offset = j.ahora - env.ahora();
+            if (typeof j.seq === 'number') cursor = j.seq;
+            var ahora = ahoraMs();
+            (j.eventos || []).forEach(function (ev) {
+                vista = reducir(vista, ev, ahora);
+                if (ev && ev.tipo === 'paciente' && ev.pacienteId && vista.pacienteId === ev.pacienteId) cargarFicha(ev.pacienteId);
+            });
+            if (typeof j.v === 'string' && j.v !== env.config.version) pendienteRecarga = true;
+            revisarRecarga();
+            render();
+            pedirEventos();
+        }
+        function cargarFicha(id) {
+            fichaId = id;
+            ficha = null;
+            estadoFicha = 'cargando';
+            post('/api/tv/ficha', { id: id }, pase, 10000, function (status, j) {
+                if (fichaId !== id) return; // llegó tarde: ya se abrió otra
+                if (status === 200 && j && j.ficha) {
+                    ficha = j.ficha;
+                    estadoFicha = 'ok';
+                } else {
+                    estadoFicha = 'error';
+                }
+                render();
+            });
+        }
+
+        /** Si el servidor tiene una versión nueva de la tele, se recarga sola, pero nunca cortando lo que se está mostrando. */
+        function revisarRecarga() {
+            if (pendienteRecarga && !recargando && vista.modo === 'reposo') {
+                recargando = true;
+                env.recargar();
+            }
+        }
+
+        function tick() {
+            vista = conVencimiento(vista, ahoraMs());
+            revisarRecarga();
+            render();
+            programar(tick, 1000);
+        }
+
+        // 1 rem = 1 % del ancho de la pantalla: todo el CSS escala igual en cualquier resolución.
+        env.doc.documentElement.style.fontSize = (env.ventana.innerWidth / 100) + 'px';
+        pase = leerPase();
+        programar(tick, 1000);
+        if (pase) arrancarUso();
+        else arrancarVinculacion();
+
+        return {
+            detener: function () {
+                detenido = true;
+                Object.keys(timers).forEach(function (id) { env.clearTimeout(Number(id)); });
+                timers = {};
+                enVuelo.forEach(function (x) { x.abort(); });
+                enVuelo = [];
+            }
+        };
+    }
+
+    /** Entorno real del navegador de la tele. localStorage puede faltar o fallar: cada acceso lo informa con un error que iniciar() tolera. */
+    function entornoReal() {
+        var almacen = null;
+        try { almacen = window.localStorage; } catch (err) { almacen = null; }
+        function a() {
+            if (!almacen) throw new Error('sin almacenamiento');
+            return almacen;
+        }
+        return {
+            doc: document,
+            ventana: window,
+            xhr: function () { return new XMLHttpRequest(); },
+            storage: {
+                getItem: function (k) { return a().getItem(k); },
+                setItem: function (k, v) { a().setItem(k, v); },
+                removeItem: function (k) { a().removeItem(k); }
+            },
+            setTimeout: function (fn, ms) { return window.setTimeout(fn, ms); },
+            clearTimeout: function (id) { window.clearTimeout(id); },
+            ahora: function () { return Date.now(); },
+            recargar: function () { window.location.reload(); },
+            config: window.MUELA_TV
+        };
+    }
+
+    /** Se llama solo en el navegador (nunca al cargar el archivo en los tests). */
+    function arrancar() {
+        if (typeof window === 'undefined' || typeof document === 'undefined') return null;
+        if (window.MUELA_VIEJO || !window.MUELA_TV || !document.getElementById('muela-tv')) return null;
+        return iniciar(entornoReal());
+    }
+
     return {
         DURACION_MS: DURACION_MS,
         DURACION_FICHA_MS: DURACION_FICHA_MS,
@@ -324,6 +619,9 @@
         renderEscena: renderEscena,
         renderLista: renderLista,
         renderFicha: renderFicha,
-        renderOdontograma: renderOdontograma
+        renderOdontograma: renderOdontograma,
+        renderVinculacion: renderVinculacion,
+        iniciar: iniciar,
+        arrancar: arrancar
     };
 });
