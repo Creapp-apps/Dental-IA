@@ -327,9 +327,44 @@
     function renderMensajeTV(texto) {
         return '<div class="mensaje"><p class="texto-grande">' + esc(texto) + '</p></div>';
     }
-    /** Color del consultorio como variable CSS (--p). Solo un hexadecimal válido: nunca CSS arbitrario. */
+    /**
+     * El color de marca (p. ej. un azul marino) casi no se ve sobre el fondo oscuro de la tele: si es oscuro se sube su
+     * luminosidad conservando tono y saturación. Devuelve "#rrggbb" o null si no es un color hexadecimal válido (nunca CSS arbitrario).
+     */
+    function aclararColor(hex) {
+        var m = typeof hex === 'string' ? /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.exec(hex) : null;
+        if (!m) return null;
+        var h = m[1].length === 3 ? m[1].replace(/(.)/g, '$1$1') : m[1];
+        var r = parseInt(h.substr(0, 2), 16) / 255;
+        var g = parseInt(h.substr(2, 2), 16) / 255;
+        var b = parseInt(h.substr(4, 2), 16) / 255;
+        var max = Math.max(r, g, b);
+        var min = Math.min(r, g, b);
+        var l = (max + min) / 2;
+        if (l >= 0.5) return '#' + h.toLowerCase();
+        var d = max - min;
+        var s = d === 0 ? 0 : d / (max + min);
+        var t = 0;
+        if (d !== 0) {
+            t = max === r ? (g - b) / d + (g < b ? 6 : 0) : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+            t /= 6;
+        }
+        l = 0.55; // misma saturación y tono, luminosidad media
+        var q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+        var p = 2 * l - q;
+        function canal(x) {
+            if (x < 0) x += 1;
+            if (x > 1) x -= 1;
+            var v = x < 1 / 6 ? p + (q - p) * 6 * x : x < 1 / 2 ? q : x < 2 / 3 ? p + (q - p) * (2 / 3 - x) * 6 : p;
+            var n = Math.round(v * 255).toString(16);
+            return n.length === 1 ? '0' + n : n;
+        }
+        return '#' + canal(t + 1 / 3) + canal(t) + canal(t - 1 / 3);
+    }
+    /** Color del consultorio como variable CSS (--p), ya aclarado si hace falta. */
     function estiloColor(consultorio) {
-        return consultorio && /^#[0-9a-fA-F]{3,8}$/.test(consultorio.color || '') ? ' style="--p:' + consultorio.color + '"' : '';
+        var c = consultorio ? aclararColor(consultorio.color) : null;
+        return c ? ' style="--p:' + c + '"' : '';
     }
     /** Marco de la pantalla en uso: barra superior (consultorio y conexión) + contenido. */
     function renderMarco(consultorio, conexion, interior) {
@@ -631,6 +666,7 @@
         renderVinculacion: renderVinculacion,
         renderMensajeTV: renderMensajeTV,
         renderMarco: renderMarco,
+        aclararColor: aclararColor,
         iniciar: iniciar,
         arrancar: arrancar
     };

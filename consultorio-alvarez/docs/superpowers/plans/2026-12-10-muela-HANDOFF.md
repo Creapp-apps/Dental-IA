@@ -225,3 +225,26 @@ Notas:
 - **TV con la ficha del paciente** (decisión del dueño): ver la fila "Privacidad en la TV" de §3. Código: `ficha-tv-core.ts` (armado + whitelist), `ficha-tv.ts` (gates), `api/muela/ficha/route.ts`, `FichaPacienteTV.tsx`, `OdontogramaTV.tsx`. Se cierra sola a los 2 min o con un comando nuevo. Pendiente menor: comando de voz "cerrá la ficha".
 - **Google Cloud ordenado:** proyecto propio `dental-ia-apis` ("Dental-IA - APIS") bajo la cuenta de facturación CreAPP, con la Gemini API habilitada y una key `muela`. En Vercel (Preview) están `MUELA_GEMINI_API_KEY` y `MUELA_MOTOR=gemini`. **Producción NO tiene esas variables: sigue con el motor simulado hasta que se carguen** (`vercel env add MUELA_GEMINI_API_KEY production` y `MUELA_MOTOR production`).
 - **Merge a `main`:** hecho el 2026-12-10 (avance limpio de la rama). Falta todavía verificar la frase de `/privacidad` (sección "3 bis") contra el contrato de pago de Google.
+
+---
+
+## 14. Modo TV (pantalla vinculada por QR) — rama `feature/muela-modo-tv`
+
+**Por qué:** el navegador de una smart TV (Samsung Tizen / LG webOS, motor ~Chrome 53–108) no entiende el CSS ni el JS de la app (Tailwind v4 exige Chrome 111+: `color-mix()` se usa 1.287 veces, `@layer`, `@property`…). `/pantalla` sigue existiendo para Chromecast, Fire TV, mini PC y TVs modernas; el **modo TV** (`/tv`) es una página aparte hecha con HTML, CSS y un `tv.js` escritos a mano en ES2015, sin React ni Tailwind. Diseño: `specs/2026-12-10-muela-modo-tv-design.md`. Plan: `plans/2026-12-10-muela-modo-tv.md` (14 tareas, ejecutado).
+
+**Cómo se usa:** el administrador abre Configuración → Muela → "Pantallas de la sala" (muestra la dirección exacta `<host>/tv`). En la tele se abre esa dirección: aparece un QR + un código de 8 caracteres. Con el celular se escanea el QR (abre `/muela/vincular?c=…`), se confirma que el código coincide y se le pone un nombre ("Sala 1"). La tele queda vinculada con un pase propio; no vuelve a pedir nada. Respaldo: escribir el código a mano en la misma tarjeta. Se pueden vincular varias pantallas; "Desvincular" la revoca (la tele vuelve a mostrar el QR en ≤ 20 s).
+
+**Piezas:**
+- DB: migración **063** (`muela_tv_vinculos`, `muela_tv_dispositivos`, `muela_tv_eventos`; RLS sin políticas, solo `service_role`). **Hay que aplicarla a mano en Supabase** (tiene `063_muela_tv_rollback.sql`).
+- Servidor (`src/lib/muela/`): `tv-core` (códigos de 8 caracteres sin `0 O 1 I L`, hashes), `tv-vinculo` (crear / consultar / aprobar, atómico), `tv-eventos` (pase, long-poll de ~20 s, `emitirPantalla` escribe además en `muela_tv_eventos`), `tv-ficha` (ficha por pase, solo si Muela la abrió hace < 5 min), `tv-pagina` (HTML de `/tv`, con nonce), `tv-http`. Rutas: `/tv`, `/api/tv/{vinculo,vinculo/estado,eventos,ficha}`. Administración: `src/lib/actions/muela-tv.ts`, `src/app/(admin)/muela/vincular/`, `src/components/config/PantallasTV.tsx`.
+- La tele: `public/tv/tv.js` (reductor de estado idéntico al de `pantalla-estado-core.ts`, escenas, vinculación, long-poll con `XMLHttpRequest`, reconexión 1-2-4-8-15 s, se recarga sola ante una versión nueva sin cortar lo que se muestra) y `public/tv/tv.css`.
+- Retención: el cron `diario` borra eventos y vínculos de más de 1 día (las pantallas vinculadas nunca se purgan solas).
+
+**Seguridad (lo que importa):** `/api/tv/*` no usa cookies ni sesión de la app, solo `Authorization: Bearer <pase>` (guardado como SHA-256; 32 bytes; se entrega una sola vez a quien tiene el `secreto` de vinculación; revocable). Un pase solo lee eventos de SU consultorio y solo puede pedir la ficha de un paciente que Muela abrió hace menos de 5 min. Vincula solo un administrador, siempre al consultorio de su sesión. Nunca salen DNI, teléfono, email, dirección, obra social, notas ni importes.
+
+**Guardas automáticas (tests):** `tv-js-sintaxis.test.ts` falla si `tv.js` usa sintaxis o APIs posteriores a Chrome 51 (async/await, `?.`, `??`, `Intl`, `fetch`…); `tv-css.test.ts` falla si `tv.css` usa `gap`, `clamp()`, `color-mix()`, `@layer`, etc., y exige que TODA clase que emite `tv.js` tenga estilo; `tv-js-nucleo.test.ts` compara el reductor de la tele contra el de React con los mismos eventos.
+
+**Verificado:** 1.2xx tests, `tsc` limpio, `next build` (compila `/tv`, `/api/tv/*`, `/muela/vincular`), servidor de producción local (nonce del proxy en los 3 scripts, archivos públicos, APIs protegidas), migración en Postgres temporal con roles reales, y **capturas reales en Chrome a 1920×1080 y 1280×720** de todas las escenas (con APIs simuladas) que llevaron a ajustes visuales (color de marca oscuro aclarado sobre el fondo de la tele, agenda y ficha más compactas). **NO se probó en el navegador de una tele real ni en un motor Chrome viejo**: es lo primero que hay que mirar.
+
+**Pendientes / decisiones abiertas:** probar en la tele real (si algo no anda, mirar primero qué motor trae: la guarda de sintaxis asume Chrome 51+); sin voz en la tele en esta versión; si el celular no tiene sesión al abrir `/muela/vincular`, hay que iniciar sesión y volver a escanear (el login no tiene "volver a donde estabas"); un superadmin sin consultorio en su sesión no puede vincular; mergear a `main` y cargar `MUELA_MOTOR`/`MUELA_GEMINI_API_KEY` en Production (ver §13).
+

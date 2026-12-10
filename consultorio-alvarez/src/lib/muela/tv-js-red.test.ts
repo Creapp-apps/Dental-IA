@@ -354,10 +354,12 @@ describe('tamaño y reloj', () => {
         expect(e.pantalla.html).toContain('Muela está lista')
         tele.detener()
     })
-    it('el color del consultorio llega como variable CSS (--p) solo si es un color hexadecimal válido', () => {
+    it('el color del consultorio llega como variable CSS (--p), aclarado si es oscuro, y solo si es un hexadecimal válido', () => {
         tele = TV.iniciar(e.entorno)
         e.ultima('/api/tv/eventos')!.responder(200, respuestaEventos([], 1))
-        expect(e.pantalla.html).toContain('<div class="tv" style="--p:#113569">')
+        const m = /<div class="tv" style="--p:(#[0-9a-f]{6})">/.exec(e.pantalla.html)
+        expect(m).not.toBeNull()
+        expect(m![1]).not.toBe('#113569') // el azul marino de la marca se aclara para verse sobre el fondo de la tele
         e.ultima('/api/tv/eventos')!.responder(200, respuestaEventos([], 1, { consultorio: { nombre: 'X', logoUrl: null, color: 'red;background:url(//evil)' } }))
         expect(e.pantalla.html).toContain('<div class="tv">')
         expect(e.pantalla.html).not.toContain('evil')
@@ -369,5 +371,38 @@ describe('tamaño y reloj', () => {
         expect(e.pantalla.html).not.toContain('<img src=x')
         expect(e.pantalla.html).toContain('&lt;img')
         tele.detener()
+    })
+})
+
+// ── Color de la marca sobre fondo oscuro ──
+const hsl = (hex: string) => {
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+    const max = Math.max(r, g, b), min = Math.min(r, g, b), l = (max + min) / 2
+    const d = max - min
+    const s = d === 0 ? 0 : l > 0.5 ? d / (2 - max - min) : d / (max + min)
+    const h = d === 0 ? 0 : (max === r ? ((g - b) / d + (g < b ? 6 : 0)) : max === g ? (b - r) / d + 2 : (r - g) / d + 4) * 60
+    return { h, s, l }
+}
+describe('aclararColor (el color de marca tiene que verse sobre el fondo oscuro de la tele)', () => {
+    it('un color oscuro sube a luminosidad media conservando el tono (azul marino → azul)', () => {
+        const orig = hsl('#113569')
+        const nuevo = hsl(TV.aclararColor('#113569'))
+        expect(nuevo.l).toBeGreaterThanOrEqual(0.5)
+        expect(Math.abs(nuevo.h - orig.h)).toBeLessThan(4)
+        expect(nuevo.s).toBeGreaterThan(0.4)
+    })
+    it('un color que ya se ve (luminosidad ≥ 0.5) queda igual', () => {
+        expect(TV.aclararColor('#f59e0b')).toBe('#f59e0b')
+        expect(TV.aclararColor('#2563EB')).toBe('#2563eb')
+    })
+    it('acepta #rgb y devuelve #rrggbb en minúsculas', () => {
+        expect(TV.aclararColor('#fff')).toBe('#ffffff')
+        expect(TV.aclararColor('#F00')).toBe('#ff0000')
+    })
+    it.each([[null], [undefined], [''], ['red'], ['#12'], ['#1234567'], ['#113569ff'], ['#11356;'], ['red;background:url(//x)'], [5]])('%j → null (nunca CSS arbitrario)', (c) => {
+        expect(TV.aclararColor(c)).toBeNull()
+    })
+    it('un negro puro también se aclara (gris visible)', () => {
+        expect(hsl(TV.aclararColor('#000000')).l).toBeGreaterThanOrEqual(0.5)
     })
 })
