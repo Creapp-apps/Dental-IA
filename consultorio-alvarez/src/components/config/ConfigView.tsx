@@ -26,6 +26,7 @@ import type { LandingConfig } from '@/lib/types/landing'
 import { createClient } from '@/lib/supabase/client'
 import { rutaTenant } from '@/lib/storage/rutas'
 import { actualizarMuelaProfesionalesAgendan, getUsoMuela } from '@/lib/actions/muela'
+import { PantallasTV } from '@/components/config/PantallasTV'
 import type { ResumenUso } from '@/lib/muela/uso-core'
 import { AvatarCropperModal } from '@/components/ui/avatar-cropper'
 import { Calendar } from '@/components/ui/calendar'
@@ -2287,6 +2288,9 @@ function TabMuela({ tenant }: { tenant: any }) {
     const [profesionalesAgendan, setProfesionalesAgendan] = useState<boolean>(tenant?.muela_profesionales_agendan === true)
     const [uso, setUso] = useState<ResumenUso | null>(null)
     const [usoError, setUsoError] = useState<string | null>(null)
+    // Host con el que el administrador tiene su sesión: es la dirección que hay que abrir en la tele (modo TV).
+    const [host, setHost] = useState<string | null>(null)
+    useEffect(() => { setHost(window.location.host) }, [])
 
     useEffect(() => {
         let cancelado = false
@@ -2352,6 +2356,8 @@ function TabMuela({ tenant }: { tenant: any }) {
                     </button>
                 </div>
             </div>
+
+            <PantallasTV host={host} />
 
             <PanelUsoMuela uso={uso} error={usoError} />
         </div>
