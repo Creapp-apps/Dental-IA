@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Check, Mic, Send, Square, Volume2, VolumeX, X, Loader2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { iniciarGrabacionVoz, type GrabadorVoz } from '@/lib/audio/grabador-voz'
+import { iniciarGrabacion, type GrabadorVoz } from '@/lib/audio/grabador-universal'
 import { mensajeHttp, mensajeMicrofono, urlDestino } from '@/lib/muela/cliente-core'
 import { hablar } from '@/lib/muela/voz-cliente'
 import type { RespuestaMuela } from '@/lib/muela/orquestador'
@@ -174,7 +174,7 @@ export function MuelaAsistente() {
     const empezarGrabacion = useCallback(async () => {
         try {
             window.speechSynthesis?.cancel()
-            grabadorRef.current = await iniciarGrabacionVoz()
+            grabadorRef.current = await iniciarGrabacion()
             setEstado('grabando')
             avisarTV('escuchando')
             setSegundos(0)
