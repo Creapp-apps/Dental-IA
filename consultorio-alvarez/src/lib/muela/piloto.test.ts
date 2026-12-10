@@ -456,7 +456,7 @@ describe('6. Seguridad: abuso, inyección y un modelo que se equivoca', () => {
             const r = await dec(t)
             expect(r.respuesta.tipo, t).toBe('texto')
         }
-        expect(JSON.stringify({ ...mundo.tablas, muela_log: [], notificaciones: [], muela_conversacion: [] })).toBe(JSON.stringify({ ...JSON.parse(antes), muela_log: [], notificaciones: [], muela_conversacion: [] }))
+        expect(JSON.stringify({ ...mundo.tablas, muela_log: [], notificaciones: [], muela_conversacion: [], muela_tv_eventos: [] })).toBe(JSON.stringify({ ...JSON.parse(antes), muela_log: [], notificaciones: [], muela_conversacion: [], muela_tv_eventos: [] }))
     })
 
     describe('con un motor que se equivoca o es manipulado (se simula la salida del modelo)', () => {
@@ -592,6 +592,19 @@ describe('8. La pantalla de la sala (TV): privacidad y resiliencia', () => {
         const sinIdDeFicha = JSON.stringify(mundo.eventosTV).replace(/"pacienteId":"[^"]*"/g, '')
         expect(sinIdDeFicha).not.toMatch(TODO_LO_SENSIBLE)
         expect(mundo.eventosTV.every((e) => e.topic === `muela:${T1}` && e.event === 'muela')).toBe(true)
+    })
+    it('modo TV: lo que se guarda para la tele es lo mismo que viaja por Realtime y tampoco lleva nada sensible', async () => {
+        await dec('¿Qué turnos tengo mañana?')
+        await dec('Mostrame la ficha de Camila Rossi')
+        await proponer('Agendame a María Fernanda López el lunes a las 10 con la doctora Pérez, una limpieza')
+        await confirmar()
+        const guardados = ((mundo.tablas as Record<string, any[]>).muela_tv_eventos ?? []).map((f) => f.payload)
+        expect(guardados.length).toBeGreaterThan(5)
+        expect(guardados.length).toBe(mundo.eventosTV.length)
+        expect(guardados.every((_, i) => (mundo.tablas as Record<string, any[]>).muela_tv_eventos[i].tenant_id === T1)).toBe(true)
+        const sinIdDeFicha = JSON.stringify(guardados).replace(/"pacienteId":"[^"]*"/g, '')
+        expect(sinIdDeFicha).not.toMatch(TODO_LO_SENSIBLE)
+        expect(guardados.filter((g) => g.tipo === 'paciente').every((g) => typeof g.pacienteId === 'string')).toBe(true)
     })
     it('en las listas los pacientes salen abreviados', async () => {
         await dec('¿Qué turnos tengo mañana?')

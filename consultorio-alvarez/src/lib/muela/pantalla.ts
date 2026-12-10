@@ -6,6 +6,7 @@ import { aItemsAgenda } from './lecturas-core'
 import { turnosDelDia } from './agenda-dia'
 import { aEventoPantalla, redactarTranscripcion, type EventoPantalla } from './pantalla-core'
 import type { RespuestaMuela } from './tipos'
+import { guardarEventoTV } from './tv-eventos'
 
 const TIMEOUT_MS = 2000
 let ultimoSeq = 0
@@ -13,7 +14,8 @@ let ultimoSeq = 0
 /** Orden estrictamente creciente dentro de la misma instancia; la TV descarta lo viejo. */
 const siguienteSeq = () => (ultimoSeq = Math.max(Date.now(), ultimoSeq + 1))
 
-export async function emitirPantalla(tenantId: string, evento: EventoPantalla): Promise<void> {
+/** Realtime hacia `/pantalla` (pantalla moderna). Best-effort con tope de 2 s. */
+async function emitirRealtime(tenantId: string, evento: EventoPantalla): Promise<void> {
     try {
         const admin = createAdminClient()
         const envio = Promise.resolve(admin.rpc('muela_emitir', {
@@ -27,6 +29,14 @@ export async function emitirPantalla(tenantId: string, evento: EventoPantalla): 
     } catch (e) {
         console.warn('[muela] emitirPantalla falló:', e)
     }
+}
+
+/**
+ * Emite el evento por las dos vías, en paralelo y cada una tolerante a fallas: Realtime para `/pantalla` y la tabla
+ * `muela_tv_eventos` para el modo TV (`/tv`). Que una falle no afecta a la otra ni al comando de voz.
+ */
+export async function emitirPantalla(tenantId: string, evento: EventoPantalla): Promise<void> {
+    await Promise.allSettled([emitirRealtime(tenantId, evento), guardarEventoTV(tenantId, evento)])
 }
 
 export function eventoPensando(transcripcion?: string | null): EventoPantalla {

@@ -1,7 +1,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 
 const rpc = vi.fn()
-vi.mock('@/lib/supabase/admin', () => ({ createAdminClient: () => ({ rpc: (...a: unknown[]) => rpc(...a) }) }))
+const insertTV = vi.fn()
+vi.mock('@/lib/supabase/admin', () => ({
+    createAdminClient: () => ({ rpc: (...a: unknown[]) => rpc(...a), from: (tabla: string) => ({ insert: (fila: unknown) => insertTV(tabla, fila) }) }),
+}))
 const turnosDelDia = vi.fn()
 vi.mock('./agenda-dia', () => ({ turnosDelDia: (...a: unknown[]) => turnosDelDia(...a) }))
 
@@ -11,6 +14,7 @@ const T = '11111111-1111-1111-1111-111111111111'
 beforeEach(() => {
     vi.clearAllMocks()
     rpc.mockResolvedValue({ error: null })
+    insertTV.mockResolvedValue({ error: null })
     turnosDelDia.mockResolvedValue([])
 })
 afterEach(() => vi.useRealTimers())
@@ -42,6 +46,34 @@ describe('emitirPantalla', () => {
         const p = emitirPantalla(T, { tipo: 'escuchando' })
         await vi.advanceTimersByTimeAsync(2100)
         await expect(p).resolves.toBeUndefined()
+    })
+})
+
+describe('emitirPantalla: doble escritura para el modo TV', () => {
+    it('además de Realtime, guarda el mismo evento (sin el seq de Realtime) en muela_tv_eventos', async () => {
+        await emitirPantalla(T, { tipo: 'pensando', transcripcion: 'hola' })
+        expect(rpc).toHaveBeenCalledTimes(1)
+        expect(insertTV).toHaveBeenCalledWith('muela_tv_eventos', { tenant_id: T, payload: { tipo: 'pensando', transcripcion: 'hola' } })
+    })
+    it('si Realtime falla, igual se guarda para la tele', async () => {
+        rpc.mockRejectedValue(new Error('red'))
+        await expect(emitirPantalla(T, { tipo: 'escuchando' })).resolves.toBeUndefined()
+        expect(insertTV).toHaveBeenCalledTimes(1)
+    })
+    it('si falla el guardado para la tele, Realtime igual sale y no lanza', async () => {
+        insertTV.mockResolvedValue({ error: { message: 'tabla inexistente' } })
+        await expect(emitirPantalla(T, { tipo: 'escuchando' })).resolves.toBeUndefined()
+        expect(rpc).toHaveBeenCalledTimes(1)
+        insertTV.mockRejectedValue(new Error('boom'))
+        await expect(emitirPantalla(T, { tipo: 'cancelado' })).resolves.toBeUndefined()
+    })
+    it('si Realtime cuelga, el guardado para la tele no se frena por eso', async () => {
+        vi.useFakeTimers()
+        rpc.mockReturnValue(new Promise(() => {}))
+        const p = emitirPantalla(T, { tipo: 'escuchando' })
+        await vi.advanceTimersByTimeAsync(2100)
+        await p
+        expect(insertTV).toHaveBeenCalledTimes(1)
     })
 })
 
