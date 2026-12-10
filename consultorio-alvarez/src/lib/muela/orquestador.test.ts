@@ -96,11 +96,25 @@ describe('gates', () => {
         conteos = { minuto: 0, dia: 500 }
         expect((await procesarComando({ texto: 'qué turnos tengo mañana' })).status).toBe(429)
     })
-    it('un motor no disponible da error claro, no cae al simulado', async () => {
-        process.env.MUELA_MOTOR = 'gemini'
+    it('un motor que no existe da error claro, no cae al simulado', async () => {
+        process.env.MUELA_MOTOR = 'motor-inexistente'
         const r = await procesarComando({ texto: 'hola' })
         expect(r.status).toBe(500)
         expect(insertLog).toHaveBeenCalledWith(expect.objectContaining({ resultado: 'error' }))
+    })
+    it('gemini sin key da error claro, no cae al simulado', async () => {
+        process.env.MUELA_MOTOR = 'gemini'
+        const guardadas = { a: process.env.MUELA_GEMINI_API_KEY, b: process.env.GEMINI_API_KEY }
+        delete process.env.MUELA_GEMINI_API_KEY
+        delete process.env.GEMINI_API_KEY
+        try {
+            const r = await procesarComando({ texto: 'hola' })
+            expect(r.status).toBe(500)
+            expect(insertLog).toHaveBeenCalledWith(expect.objectContaining({ resultado: 'error' }))
+        } finally {
+            if (guardadas.a !== undefined) process.env.MUELA_GEMINI_API_KEY = guardadas.a
+            if (guardadas.b !== undefined) process.env.GEMINI_API_KEY = guardadas.b
+        }
     })
 })
 
