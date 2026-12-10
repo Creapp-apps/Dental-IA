@@ -6,23 +6,25 @@ import { cn } from '@/lib/utils'
 import { guardarOdontograma, actualizarOdontogramaTipo } from '@/lib/actions/pacientes'
 import { glassAlert } from '@/components/ui/glass-alert'
 import { GlassSelect } from '@/components/ui/glass-select'
-import { cuadrantesPorTipo, type Cuadrante, type OdontogramaTipo } from '@/lib/pacientes/odontograma'
+import { cuadrantesPorTipo, ESTADOS_ODONTOGRAMA, type Cuadrante, type OdontogramaTipo } from '@/lib/pacientes/odontograma'
 
 // ============================================================
 // ODONTOGRAMA INTERACTIVO — 32 piezas FDI notation con 5 caras
 // ============================================================
 
-const ESTADOS = [
-    { value: 'SANO', label: 'Sano', color: '#22c55e', bg: 'bg-emerald-50 dark:bg-emerald-950/30' },
-    { value: 'CARIES', label: 'Caries', color: '#ef4444', bg: 'bg-red-50 dark:bg-red-950/30' },
-    { value: 'OBTURADO', label: 'Obturado', color: '#3b82f6', bg: 'bg-blue-50 dark:bg-blue-950/30' },
-    { value: 'CORONA', label: 'Corona', color: '#f59e0b', bg: 'bg-amber-50 dark:bg-amber-950/30' },
-    { value: 'AUSENTE', label: 'Ausente', color: '#6b7280', bg: 'bg-gray-50 dark:bg-gray-950/30' },
-    { value: 'IMPLANTE', label: 'Implante', color: '#8b5cf6', bg: 'bg-violet-50 dark:bg-violet-950/30' },
-    { value: 'ENDODONCIA', label: 'Endodoncia', color: '#ec4899', bg: 'bg-pink-50 dark:bg-pink-950/30' },
-    { value: 'FRACTURADO', label: 'Fracturado', color: '#f97316', bg: 'bg-orange-50 dark:bg-orange-950/30' },
-    { value: 'EN_TRATAMIENTO', label: 'En tratamiento', color: '#06b6d4', bg: 'bg-cyan-50 dark:bg-cyan-950/30' },
-] as const
+// Colores y etiquetas vienen de la librería (la ficha de la TV los comparte); acá solo se agrega el fondo del botón.
+const FONDO_ESTADO: Record<string, string> = {
+    SANO: 'bg-emerald-50 dark:bg-emerald-950/30',
+    CARIES: 'bg-red-50 dark:bg-red-950/30',
+    OBTURADO: 'bg-blue-50 dark:bg-blue-950/30',
+    CORONA: 'bg-amber-50 dark:bg-amber-950/30',
+    AUSENTE: 'bg-gray-50 dark:bg-gray-950/30',
+    IMPLANTE: 'bg-violet-50 dark:bg-violet-950/30',
+    ENDODONCIA: 'bg-pink-50 dark:bg-pink-950/30',
+    FRACTURADO: 'bg-orange-50 dark:bg-orange-950/30',
+    EN_TRATAMIENTO: 'bg-cyan-50 dark:bg-cyan-950/30',
+}
+const ESTADOS = ESTADOS_ODONTOGRAMA.map((e) => ({ ...e, bg: FONDO_ESTADO[e.value] }))
 
 const CARAS_NOMBRES: Record<string, string> = {
     top: 'Frente',

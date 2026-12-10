@@ -2,7 +2,8 @@
 //
 // PRIVACIDAD — la TV la puede ver un paciente sentado en la sala:
 //  * El canal NUNCA lleva teléfono, DNI, email, notas ni datos clínicos (los tipos de acá no tienen esos campos
-//    y `itemsPublicos` elige explícitamente qué copiar).
+//    y `itemsPublicos` elige explícitamente qué copiar). La ficha resumida del paciente que se está atendiendo
+//    (TV dentro del consultorio, decisión del 2026-12-10) la pide la TV por /api/muela/ficha: por el canal solo viaja el id.
 //  * En las listas de turnos los pacientes salen abreviados ("Juan C."): se ve que hay turnos, no de quién.
 //    Solo se muestra completo el turno que se acaba de agendar/mover (el del paciente del que se habla).
 //  * La transcripción es lo que el personal le dijo a Muela; se muestra a propósito (es parte de la demo),
@@ -27,7 +28,8 @@ export type EventoPantalla =
     | { tipo: 'respuesta'; kind: 'texto' | 'pregunta' | 'error'; texto: string; opciones?: string[] }
     | { tipo: 'agenda'; texto: string; fecha: string; items: ItemPublico[] }
     | { tipo: 'ocupacion'; texto: string; fecha: string; franjas: Array<{ desde: string; hasta: string; profesional: string }> }
-    | { tipo: 'paciente'; texto: string }
+    /** `pacienteId`: la TV (dentro del consultorio) pide la ficha resumida por la ruta /api/muela/ficha; por el canal viaja solo el id. */
+    | { tipo: 'paciente'; texto: string; pacienteId?: string }
     | { tipo: 'propuesta'; texto: string }
     | { tipo: 'ejecutado'; texto: string; agenda?: { fecha: string; items: ItemPublico[] } }
 
@@ -87,8 +89,9 @@ export function aEventoPantalla(r: RespuestaMuela, agendaDelDia?: ItemAgenda[]):
             if (r.destino.tipo === 'agenda') {
                 return { tipo: 'agenda', texto: r.texto, fecha: r.destino.fecha, items: itemsPublicos(agendaDelDia ?? []) }
             }
-            // La ficha clínica NO se muestra en la TV: solo se avisa que se abrió (en el celular/PC).
-            return { tipo: 'paciente', texto: r.texto }
+            // Por el canal viaja SOLO el id: los datos de la ficha los pide la TV (con su sesión) a /api/muela/ficha,
+            // que valida consultorio y add-on y devuelve únicamente la ficha resumida (ver ficha-tv-core.ts).
+            return { tipo: 'paciente', texto: r.texto, pacienteId: r.destino.id }
         case 'ejecutado': {
             const fecha = r.destino?.tipo === 'agenda' ? r.destino.fecha : undefined
             return {

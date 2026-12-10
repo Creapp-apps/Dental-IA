@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { conVencimiento, DURACION_MS, REPOSO, reducirPantalla, type EventoConSeq } from './pantalla-estado-core'
+import { conVencimiento, DURACION_FICHA_MS, DURACION_MS, REPOSO, reducirPantalla, type EventoConSeq } from './pantalla-estado-core'
 
 const ev = (seq: number, e: object): EventoConSeq => ({ seq, ...e }) as EventoConSeq
 
@@ -39,6 +39,24 @@ describe('conVencimiento', () => {
         const r = conVencimiento(v, 1000 + DURACION_MS.respuesta)
         expect(r.modo).toBe('reposo')
         expect(r.ultimoSeq).toBe(7)
+    })
+    it('ficha de paciente: se queda a la vista mucho más que un aviso (se mira mientras se atiende) y se cierra sola', () => {
+        const v = reducirPantalla(REPOSO, ev(1, { tipo: 'paciente', texto: 'Abro la ficha de Ana.', pacienteId: 'p1' }), 1000)
+        expect(v).toMatchObject({ modo: 'paciente', pacienteId: 'p1', texto: 'Abro la ficha de Ana.' })
+        expect(conVencimiento(v, 1000 + DURACION_MS.paciente)).toBe(v) // el aviso corto no la cierra
+        expect(conVencimiento(v, 1000 + DURACION_FICHA_MS - 1)).toBe(v)
+        expect(conVencimiento(v, 1000 + DURACION_FICHA_MS).modo).toBe('reposo')
+    })
+    it('paciente sin id (versión vieja del servidor): dura lo de un aviso', () => {
+        const v = reducirPantalla(REPOSO, ev(1, { tipo: 'paciente', texto: 'Abro la ficha.' }), 0)
+        expect(v.pacienteId).toBeUndefined()
+        expect(conVencimiento(v, DURACION_MS.paciente).modo).toBe('reposo')
+    })
+    it('un comando nuevo reemplaza la ficha enseguida', () => {
+        let v = reducirPantalla(REPOSO, ev(1, { tipo: 'paciente', texto: 'x', pacienteId: 'p1' }), 0)
+        v = reducirPantalla(v, ev(2, { tipo: 'escuchando' }), 1)
+        expect(v.modo).toBe('escuchando')
+        expect(v.pacienteId).toBeUndefined()
     })
     it('reposo no cambia; la propuesta dura más que una respuesta', () => {
         expect(conVencimiento(REPOSO, 9e9)).toBe(REPOSO)

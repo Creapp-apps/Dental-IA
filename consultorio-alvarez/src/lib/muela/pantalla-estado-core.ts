@@ -11,6 +11,8 @@ export interface VistaPantalla {
     opciones?: string[]
     fecha?: string
     items?: ItemPublico[]
+    /** Paciente cuya ficha resumida se muestra (la TV la pide por /api/muela/ficha). */
+    pacienteId?: string
     franjas?: Array<{ desde: string; hasta: string; profesional: string }>
     /** Instante (ms) en que se pasó a este modo; sirve para el regreso automático a reposo. */
     desde: number
@@ -32,6 +34,9 @@ export const DURACION_MS: Record<Exclude<ModoPantalla, 'reposo'>, number> = {
     ejecutado: 15_000,
 }
 
+/** La ficha del paciente se mira mientras se lo atiende: queda mucho más que un aviso. Un comando nuevo la reemplaza. */
+export const DURACION_FICHA_MS = 120_000
+
 export type EventoConSeq = EventoPantalla & { seq: number }
 
 export function reducirPantalla(v: VistaPantalla, e: EventoConSeq, ahoraMs: number): VistaPantalla {
@@ -51,7 +56,7 @@ export function reducirPantalla(v: VistaPantalla, e: EventoConSeq, ahoraMs: numb
         case 'ocupacion':
             return { ...base, modo: 'ocupacion', texto: e.texto, fecha: e.fecha, franjas: e.franjas, transcripcion: v.transcripcion }
         case 'paciente':
-            return { ...base, modo: 'paciente', texto: e.texto, transcripcion: v.transcripcion }
+            return { ...base, modo: 'paciente', texto: e.texto, pacienteId: e.pacienteId, transcripcion: v.transcripcion }
         case 'propuesta':
             return { ...base, modo: 'propuesta', texto: e.texto, transcripcion: v.transcripcion }
         case 'ejecutado':
@@ -65,5 +70,6 @@ export function reducirPantalla(v: VistaPantalla, e: EventoConSeq, ahoraMs: numb
 /** Si la vista actual ya cumplió su tiempo, vuelve a reposo (conservando el último seq). */
 export function conVencimiento(v: VistaPantalla, ahoraMs: number): VistaPantalla {
     if (v.modo === 'reposo') return v
-    return ahoraMs - v.desde >= DURACION_MS[v.modo] ? { ...REPOSO, desde: ahoraMs, ultimoSeq: v.ultimoSeq } : v
+    const duracion = v.modo === 'paciente' && v.pacienteId ? DURACION_FICHA_MS : DURACION_MS[v.modo]
+    return ahoraMs - v.desde >= duracion ? { ...REPOSO, desde: ahoraMs, ultimoSeq: v.ultimoSeq } : v
 }

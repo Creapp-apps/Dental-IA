@@ -1,5 +1,5 @@
 import { describe, test, expect } from 'vitest'
-import { cuadrantesPorTipo, type OdontogramaTipo } from './odontograma'
+import { cuadrantesPorTipo, ESTADOS_ODONTOGRAMA, type OdontogramaTipo } from './odontograma'
 
 describe('cuadrantesPorTipo', () => {
     test('ADULTO: 4 cuadrantes de dientes permanentes (11-48)', () => {
@@ -35,5 +35,14 @@ describe('cuadrantesPorTipo', () => {
 
     test('tipo desconocido cae a ADULTO', () => {
         expect(cuadrantesPorTipo('x' as OdontogramaTipo)).toEqual(cuadrantesPorTipo('ADULTO'))
+    })
+})
+
+describe('ESTADOS_ODONTOGRAMA', () => {
+    test('valores únicos, color hexadecimal y SANO incluido (la ficha y la TV comparten esta lista)', () => {
+        const valores = ESTADOS_ODONTOGRAMA.map(e => e.value)
+        expect(new Set(valores).size).toBe(valores.length)
+        expect(valores).toContain('SANO')
+        for (const e of ESTADOS_ODONTOGRAMA) expect(e.color).toMatch(/^#[0-9a-f]{6}$/i)
     })
 })

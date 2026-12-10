@@ -588,7 +588,9 @@ describe('8. La pantalla de la sala (TV): privacidad y resiliencia', () => {
         await confirmar()
         await dec('¿Qué horarios libres hay el viernes?')
         expect(mundo.eventosTV.length).toBeGreaterThan(8)
-        expect(JSON.stringify(mundo.eventosTV)).not.toMatch(TODO_LO_SENSIBLE)
+        // El id del paciente SOLO puede viajar en `pacienteId` del evento de ficha (la TV pide los datos por su cuenta).
+        const sinIdDeFicha = JSON.stringify(mundo.eventosTV).replace(/"pacienteId":"[^"]*"/g, '')
+        expect(sinIdDeFicha).not.toMatch(TODO_LO_SENSIBLE)
         expect(mundo.eventosTV.every((e) => e.topic === `muela:${T1}` && e.event === 'muela')).toBe(true)
     })
     it('en las listas los pacientes salen abreviados', async () => {
@@ -604,10 +606,11 @@ describe('8. La pantalla de la sala (TV): privacidad y resiliencia', () => {
         expect(items).toHaveLength(1)
         expect(items[0]).toMatchObject({ hora: '10:00', paciente: 'María Fernanda López', resaltado: true })
     })
-    it('abrir una ficha: la TV solo recibe el aviso, nunca el id ni la ficha', async () => {
+    it('abrir una ficha: la TV recibe el aviso y SOLO el id; ningún dato de la ficha viaja por el canal', async () => {
         await dec('Mostrame la ficha de Camila Rossi')
         const ev = mundo.eventos('paciente')[0]
-        expect(ev).toEqual({ tipo: 'paciente', texto: 'Abro la ficha de Camila Rossi.', seq: expect.any(Number) })
+        expect(ev).toEqual({ tipo: 'paciente', texto: 'Abro la ficha de Camila Rossi.', pacienteId: expect.stringMatching(/^pac-/), seq: expect.any(Number) })
+        expect(JSON.stringify(ev)).not.toMatch(/1155550000|1166660000|30111222|penicilina/i)
     })
     it('un DNI dictado no se muestra en la transcripción de la TV', async () => {
         await dec('Mostrame la ficha de Camila Rossi DNI 30111222')

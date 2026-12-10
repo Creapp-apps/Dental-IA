@@ -5,6 +5,7 @@ import { Check, Maximize2, Mic, Volume2, VolumeX } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { cn } from '@/lib/utils'
 import { hablar, callar } from '@/lib/muela/voz-cliente'
+import { FichaPacienteTV } from './FichaPacienteTV'
 import { textoParaVozTV, type EventoPantalla, type ItemPublico } from '@/lib/muela/pantalla-core'
 import { conVencimiento, reducirPantalla, REPOSO, type EventoConSeq, type VistaPantalla } from '@/lib/muela/pantalla-estado-core'
 
@@ -226,6 +227,8 @@ export function Escena({ vista, hora, dia }: { vista: VistaPantalla; hora: strin
                 </div>
             )
         case 'paciente':
+            // Con id: ficha resumida del paciente (TV dentro del consultorio). Sin id (servidor viejo): solo el aviso.
+            if (vista.pacienteId) return <FichaPacienteTV pacienteId={vista.pacienteId} texto={vista.texto ?? ''} />
             return (
                 <div className="pm-entrada max-w-[80vw] rounded-3xl border border-white/15 bg-white/5 px-12 py-10 text-center">
                     <p className="text-[clamp(1.6rem,3.4vw,3rem)] font-medium">{vista.texto}</p>

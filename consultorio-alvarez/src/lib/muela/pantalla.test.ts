@@ -79,8 +79,9 @@ describe('publicarRespuesta', () => {
         expect(payload()).toEqual(expect.objectContaining({ tipo: 'ejecutado', texto: 'Listo' }))
         expect(payload().agenda).toBeUndefined()
     })
-    it('abrir ficha de paciente: no manda el id ni la ficha', async () => {
-        await publicarRespuesta(T, { tipo: 'navegar', texto: 'Abro la ficha de Camila Rossi.', destino: { tipo: 'paciente', id: 'uuid-secreto' } })
-        expect(JSON.stringify(payload())).not.toMatch(/uuid-secreto/)
+    it('abrir ficha de paciente: por el canal viaja solo el id (los datos los pide la TV por su cuenta); nada clínico ni de contacto', async () => {
+        await publicarRespuesta(T, { tipo: 'navegar', texto: 'Abro la ficha de Camila Rossi.', destino: { tipo: 'paciente', id: 'uuid-123' } })
+        expect(payload()).toMatchObject({ tipo: 'paciente', pacienteId: 'uuid-123' })
+        expect(Object.keys(payload()).filter((k) => k !== 'seq').sort()).toEqual(['pacienteId', 'texto', 'tipo'])
     })
 })

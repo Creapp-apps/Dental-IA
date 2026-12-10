@@ -35,3 +35,16 @@ export function cuadrantesPorTipo(tipo: OdontogramaTipo): Cuadrante[] {
     if (tipo === 'MIXTO') return [...PERMANENTES, ...TEMPORARIOS]
     return PERMANENTES
 }
+
+/** Estados de una pieza/cara con su color. Fuente única: la ficha interactiva y la ficha de la TV (solo lectura) la comparten. */
+export const ESTADOS_ODONTOGRAMA = [
+    { value: 'SANO', label: 'Sano', color: '#22c55e' },
+    { value: 'CARIES', label: 'Caries', color: '#ef4444' },
+    { value: 'OBTURADO', label: 'Obturado', color: '#3b82f6' },
+    { value: 'CORONA', label: 'Corona', color: '#f59e0b' },
+    { value: 'AUSENTE', label: 'Ausente', color: '#6b7280' },
+    { value: 'IMPLANTE', label: 'Implante', color: '#8b5cf6' },
+    { value: 'ENDODONCIA', label: 'Endodoncia', color: '#ec4899' },
+    { value: 'FRACTURADO', label: 'Fracturado', color: '#f97316' },
+    { value: 'EN_TRATAMIENTO', label: 'En tratamiento', color: '#06b6d4' },
+] as const

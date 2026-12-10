@@ -54,10 +54,9 @@ describe('aEventoPantalla', () => {
         const e = aEventoPantalla({ tipo: 'navegar', texto: 'Te muestro…', destino: { tipo: 'agenda', fecha: '2026-12-11' } }, [item('09:00', 'Rosa Díaz')])
         expect(e).toMatchObject({ tipo: 'agenda', fecha: '2026-12-11', items: [{ paciente: 'Rosa D.' }] })
     })
-    it('navegar a paciente: NUNCA manda la ficha ni el id, solo el aviso', () => {
-        const e = aEventoPantalla({ tipo: 'navegar', texto: 'Abro la ficha de Camila Rossi.', destino: { tipo: 'paciente', id: 'uuid-secreto' } })
-        expect(e).toEqual({ tipo: 'paciente', texto: 'Abro la ficha de Camila Rossi.' })
-        expect(JSON.stringify(e)).not.toMatch(/uuid-secreto/)
+    it('navegar a paciente: por el canal viaja el texto y SOLO el id; los datos de la ficha los pide la TV por su cuenta', () => {
+        const e = aEventoPantalla({ tipo: 'navegar', texto: 'Abro la ficha de Camila Rossi.', destino: { tipo: 'paciente', id: 'uuid-123' } })
+        expect(e).toEqual({ tipo: 'paciente', texto: 'Abro la ficha de Camila Rossi.', pacienteId: 'uuid-123' })
     })
     it('ejecutado: la agenda del día resalta SOLO el turno nuevo con nombre completo', () => {
         const e = aEventoPantalla(
