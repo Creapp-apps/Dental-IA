@@ -391,6 +391,7 @@
         var estadoFicha = 'cargando';
         var pendienteRecarga = false;
         var recargando = false;
+        var pasePersistente = true; // false si el pase quedó solo en memoria: recargar la página lo perdería
         var espera = 0;
         var ultimoHtml = null;
         var timers = {};
@@ -409,7 +410,7 @@
 
         // localStorage puede no existir o tirar error en algunos navegadores de tele: se usa memoria como respaldo.
         function leerPase() { try { return env.storage.getItem(CLAVE_PASE) || null; } catch (err) { return null; } }
-        function guardarPase(p) { try { env.storage.setItem(CLAVE_PASE, p); } catch (err) { /* queda solo en memoria */ } }
+        function guardarPase(p) { try { env.storage.setItem(CLAVE_PASE, p); } catch (err) { pasePersistente = false; /* queda solo en memoria */ } }
         function borrarPase() { try { env.storage.removeItem(CLAVE_PASE); } catch (err) { /* nada */ } }
 
         function post(url, cuerpo, conPase, timeoutMs, cb) {
@@ -532,8 +533,8 @@
             post('/api/tv/eventos', { desde: cursor }, pase, 25000, function (status, j) {
                 if (status === 200 && j) {
                     recibirEventos(j);
-                } else if (status === 401) {
-                    borrarPase(); // pase revocado o inválido: hay que vincular de nuevo
+                } else if (status === 401 && j && j.revocado === true) {
+                    borrarPase(); // pase revocado o inexistente (rechazo definitivo): hay que vincular de nuevo
                     arrancarVinculacion();
                 } else if (status === 403 && j && j.sinAddon) {
                     conexion = 'conectada';
@@ -584,7 +585,7 @@
 
         /** Si el servidor tiene una versión nueva de la tele, se recarga sola, pero nunca cortando lo que se está mostrando. */
         function revisarRecarga() {
-            if (pendienteRecarga && !recargando && vista.modo === 'reposo') {
+            if (pendienteRecarga && pasePersistente && !recargando && vista.modo === 'reposo') {
                 recargando = true;
                 env.recargar();
             }

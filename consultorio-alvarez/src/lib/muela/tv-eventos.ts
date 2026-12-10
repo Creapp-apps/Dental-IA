@@ -22,6 +22,12 @@ export type ResultadoPase =
     | { ok: false; status: 403; sinAddon: true }
 
 const MAX_POR_CONSULTA = 100
+const TIMEOUT_GUARDADO_MS = 2000
+
+function falla(que: string, detalle: string): Error {
+    console.error(`[muela][tv] no se pudo ${que}:`, detalle)
+    return new Error(`No se pudo ${que}`)
+}
 const MARCAR_VISTO_CADA_MS = 60_000
 
 /** Valida `Authorization: Bearer <pase>`: existe, no está revocado y el consultorio tiene el add-on de Muela. */
@@ -30,11 +36,14 @@ export async function autenticarPase(authorization: string | null): Promise<Resu
     if (!m) return { ok: false, status: 401 }
 
     const admin = createAdminClient()
-    const { data: d } = await admin.from('muela_tv_dispositivos').select('id, tenant_id, nombre, ultimo_visto, revocado_at').eq('token_hash', hashToken(m[1])).maybeSingle()
-    if (!d) return { ok: false, status: 401 }
-    if (d.revocado_at) return { ok: false, status: 401, revocado: true }
+    const { data: d, error: errorPase } = await admin.from('muela_tv_dispositivos').select('id, tenant_id, nombre, ultimo_visto, revocado_at').eq('token_hash', hashToken(m[1])).maybeSingle()
+    // Una falla de la base NO es "pase inválido": se lanza (la ruta responde 500 y la tele reintenta sin desvincularse).
+    if (errorPase) throw falla('validar el pase', errorPase.message)
+    // Un pase que no existe (o revocado) es un rechazo DEFINITIVO: la tele puede borrarlo y volver al QR.
+    if (!d || d.revocado_at) return { ok: false, status: 401, revocado: true }
 
-    const { data: t } = await admin.from('tenants').select('nombre, logo_url, color_primario, addon_muela').eq('id', d.tenant_id).maybeSingle()
+    const { data: t, error: errorTenant } = await admin.from('tenants').select('nombre, logo_url, color_primario, addon_muela').eq('id', d.tenant_id).maybeSingle()
+    if (errorTenant) throw falla('leer el consultorio', errorTenant.message)
     if (!t?.addon_muela) return { ok: false, status: 403, sinAddon: true }
 
     return {
@@ -44,10 +53,12 @@ export async function autenticarPase(authorization: string | null): Promise<Resu
     }
 }
 
-/** Guarda el evento (ya saneado) para las pantallas del consultorio. Best-effort: nunca lanza. */
+/** Guarda el evento (ya saneado) para las pantallas del consultorio. Best-effort: nunca lanza y no espera más de 2 s (como Realtime). */
 export async function guardarEventoTV(tenantId: string, evento: EventoPantalla): Promise<void> {
     try {
-        const { error } = await createAdminClient().from('muela_tv_eventos').insert({ tenant_id: tenantId, payload: evento })
+        const envio = Promise.resolve(createAdminClient().from('muela_tv_eventos').insert({ tenant_id: tenantId, payload: evento }))
+        const vencido = new Promise<{ error: { message: string } }>((resolve) => setTimeout(() => resolve({ error: { message: 'timeout' } }), TIMEOUT_GUARDADO_MS))
+        const { error } = await Promise.race([envio, vencido])
         if (error) console.warn('[muela][tv] no se pudo guardar el evento para la tele:', error.message)
     } catch (e) {
         console.warn('[muela][tv] guardarEventoTV falló:', e)
@@ -62,10 +73,12 @@ export async function guardarEventoTV(tenantId: string, evento: EventoPantalla):
 export async function eventosDesde(tenantId: string, desde: number | null, ahora: Date = new Date()): Promise<{ eventos: EventoTV[]; seq: number }> {
     const admin = createAdminClient()
     if (desde === null) {
-        const { data } = await admin.from('muela_tv_eventos').select('seq').eq('tenant_id', tenantId).order('seq', { ascending: false }).limit(1)
+        const { data, error } = await admin.from('muela_tv_eventos').select('seq').eq('tenant_id', tenantId).order('seq', { ascending: false }).limit(1)
+        if (error) throw falla('leer el último evento', error.message)
         return { eventos: [], seq: Number(data?.[0]?.seq ?? 0) }
     }
-    const { data } = await admin.from('muela_tv_eventos').select('seq, payload, created_at').eq('tenant_id', tenantId).gt('seq', desde).order('seq', { ascending: true }).limit(MAX_POR_CONSULTA)
+    const { data, error } = await admin.from('muela_tv_eventos').select('seq, payload, created_at').eq('tenant_id', tenantId).gt('seq', desde).order('seq', { ascending: true }).limit(MAX_POR_CONSULTA)
+    if (error) throw falla('leer los eventos', error.message)
     const filas = (data ?? []) as Array<{ seq: number; payload: EventoPantalla; created_at: string }>
     const desdeMs = ahora.getTime() - EDAD_MAX_EVENTO_MS
     return {

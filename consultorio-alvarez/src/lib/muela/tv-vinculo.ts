@@ -67,12 +67,15 @@ export type EstadoVinculo =
 /** La tele pregunta con su secreto. Si ya fue aprobado, esta llamada le entrega el pase (una sola vez en la vida del vínculo). */
 export async function consultarVinculo(secreto: string, ahora: Date = new Date()): Promise<EstadoVinculo> {
     const admin = createAdminClient()
-    const { data: v } = await admin.from('muela_tv_vinculos').select('*').eq('secreto_hash', hashToken(String(secreto ?? ''))).maybeSingle()
+    const { data: v, error: errorConsulta } = await admin.from('muela_tv_vinculos').select('*').eq('secreto_hash', hashToken(String(secreto ?? ''))).maybeSingle()
+    // Una falla de la base NO es "inválido" (la tele descartaría el código que se está aprobando): se lanza y la tele reintenta.
+    if (errorConsulta) throw new Error(`No se pudo consultar el vínculo: ${errorConsulta.message}`)
     if (!v || v.estado === 'usado') return { estado: 'invalido' }
     if (v.estado === 'pendiente') return new Date(v.expira_at).getTime() <= ahora.getTime() ? { estado: 'expirado' } : { estado: 'pendiente' }
 
     // Aprobado: se "reclama" el vínculo de forma atómica ANTES de crear el dispositivo, así nunca hay dos pases por vínculo.
-    const { data: reclamado } = await admin.from('muela_tv_vinculos').update({ estado: 'usado' }).eq('id', v.id).eq('estado', 'aprobado').select('id')
+    const { data: reclamado, error: errorClaim } = await admin.from('muela_tv_vinculos').update({ estado: 'usado' }).eq('id', v.id).eq('estado', 'aprobado').select('id')
+    if (errorClaim) throw new Error(`No se pudo reclamar el vínculo: ${errorClaim.message}`) // no cambió nada: la tele reintenta
     if (!reclamado?.length) return { estado: 'invalido' }
 
     const pase = generarPase()

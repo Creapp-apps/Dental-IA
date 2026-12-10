@@ -31,8 +31,19 @@ beforeEach(() => {
 })
 
 describe('autenticarPase', () => {
-    it.each([[null], ['Basic abc'], ['Bearer'], ['Bearer   '], ['Bearer desconocido'], ['']])('%j → 401', async (cab) => {
+    it.each([[null], ['Basic abc'], ['Bearer'], ['Bearer   '], ['']])('%j → 401 (cabecera ausente o malformada)', async (cab) => {
         expect(await autenticarPase(cab)).toEqual({ ok: false, status: 401 })
+    })
+    it('un pase que no existe es un rechazo DEFINITIVO (401 con revocado:true): la tele puede borrarlo', async () => {
+        expect(await autenticarPase('Bearer desconocido')).toEqual({ ok: false, status: 401, revocado: true })
+    })
+    it('Final #1: si la base falla al buscar el pase NO se responde "pase inválido": se lanza (la ruta responde 500 y la tele reintenta)', async () => {
+        ref.base.fallarTabla('muela_tv_dispositivos')
+        await expect(autenticarPase(`Bearer ${PASE_A}`)).rejects.toThrow()
+    })
+    it('Final #1: si la base falla al leer el consultorio tampoco se dice "sin add-on": se lanza', async () => {
+        ref.base.fallarTabla('tenants')
+        await expect(autenticarPase(`Bearer ${PASE_A}`)).rejects.toThrow()
     })
     it('pase válido → dispositivo y datos del consultorio', async () => {
         const r = await autenticarPase(`Bearer ${PASE_A}`)
@@ -102,6 +113,25 @@ describe('eventosDesde', () => {
         const b = await eventosDesde('t1', 0, AHORA)
         expect(a).toEqual(b)
         expect(a.eventos).toHaveLength(1)
+    })
+})
+
+describe('Final #1: errores de base en eventosDesde', () => {
+    it('con "desde" y sin "desde": la falla de la base se lanza, no se responde "no hay eventos" con seq 0', async () => {
+        ref.base.fallarTabla('muela_tv_eventos')
+        await expect(eventosDesde('t1', 5, AHORA)).rejects.toThrow()
+        await expect(eventosDesde('t1', null, AHORA)).rejects.toThrow()
+    })
+})
+
+describe('Final #6: guardarEventoTV con tope de tiempo', () => {
+    it('si la base se cuelga, corta a los 2 s y no frena el comando de voz', async () => {
+        vi.useFakeTimers()
+        ref.base = { admin: { from: () => ({ insert: () => new Promise(() => {}) }) } } as unknown as BaseFalsa
+        const p = guardarEventoTV('t1', { tipo: 'escuchando' })
+        await vi.advanceTimersByTimeAsync(2100)
+        await expect(p).resolves.toBeUndefined()
+        vi.useRealTimers()
     })
 })
 

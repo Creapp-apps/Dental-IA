@@ -97,6 +97,11 @@ describe('ciclo de vinculación', () => {
         expect(await consultarVinculo(v.secreto, mas(34_000))).toEqual({ estado: 'invalido' })
         expect(ref.base.tablas.muela_tv_dispositivos).toHaveLength(1)
     })
+    it('Final #1: si la base falla al consultar, se lanza (no se responde "invalido": la tele descartaría el código que se está aprobando)', async () => {
+        const v = await crear()
+        ref.base.fallarTabla('muela_tv_vinculos')
+        await expect(consultarVinculo(v.secreto, AHORA)).rejects.toThrow()
+    })
     it('secreto desconocido → invalido', async () => {
         await crear()
         expect(await consultarVinculo('no-existe', AHORA)).toEqual({ estado: 'invalido' })

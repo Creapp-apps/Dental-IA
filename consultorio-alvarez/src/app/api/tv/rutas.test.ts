@@ -91,6 +91,12 @@ describe('POST /api/tv/eventos', () => {
         expect(autenticarPase).toHaveBeenCalledWith(null)
         expect(esperarEventos).not.toHaveBeenCalled()
     })
+    it('Final #1: si la validación del pase explota (base caída) → 500 genérico, sin "revocado" (la tele reintenta, no se desvincula)', async () => {
+        autenticarPase.mockRejectedValue(new Error('base caída'))
+        const r = await postEventos(req('/api/tv/eventos', { desde: 0 }, BEARER))
+        expect(r.status).toBe(500)
+        expect(JSON.stringify(await r.json())).not.toContain('revocado')
+    })
     it('pase rechazado: 401 con revocado, o 403 con sinAddon', async () => {
         autenticarPase.mockResolvedValue({ ok: false, status: 401, revocado: true })
         let r = await postEventos(req('/api/tv/eventos', { desde: 0 }, BEARER))
