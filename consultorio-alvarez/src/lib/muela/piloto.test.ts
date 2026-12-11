@@ -393,6 +393,13 @@ describe('5. El profesional (interruptor "agenda a sus pacientes")', () => {
         expect(txt(r)).toMatch(/No encontré a ningún paciente/)
         expect(mundo.acciones()).toHaveLength(0)
     })
+    it('la búsqueda por SONIDO tampoco rompe el alcance: "Camila Rosi" (de Martín) no aparece para p1', async () => {
+        mundo.tenant().muela_profesionales_agendan = true
+        mundo.comoProfesional('p1')
+        const r = await dec('Agendame a Camila Rosi el lunes a las 10, una limpieza')
+        expect(txt(r)).toMatch(/No encontré a ningún paciente/)
+        expect(mundo.acciones()).toHaveLength(0)
+    })
     it('un paciente que sí ve (tuvo turno con él) pero está asignado a otro: no lo agenda', async () => {
         mundo.tenant().muela_profesionales_agendan = true
         mundo.comoProfesional('p1')

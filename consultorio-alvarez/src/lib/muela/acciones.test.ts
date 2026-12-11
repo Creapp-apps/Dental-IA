@@ -36,6 +36,8 @@ const getProfesionales = vi.fn()
 const getTiposTratamiento = vi.fn()
 vi.mock('@/lib/supabase/queries', () => ({
     searchPacientes: (...a: unknown[]) => searchPacientes(...a),
+    // lista completa de pacientes VISIBLES (ya acotada por alcance en la query real): en estos tests, nadie más
+    getPacientesParaResolver: async () => [],
     getProfesionales: (...a: unknown[]) => getProfesionales(...a),
     getTiposTratamiento: (...a: unknown[]) => getTiposTratamiento(...a),
 }))

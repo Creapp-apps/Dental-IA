@@ -243,6 +243,16 @@ export const actorMock = {
 
 /** Réplica de las queries con alcance por rol de src/lib/supabase/queries.ts (el profesional solo ve lo suyo). */
 export const queriesMock = {
+    /** Pacientes que la sesión puede ver: todos los del consultorio; el profesional, solo los suyos (asignados o con turno). */
+    getPacientesParaResolver: async () => {
+        const s = sesionActual(); if (!s) return []
+        let pacs = mundo.tablas.pacientes.filter((p) => p.tenant_id === s.tenantId)
+        if (s.rol === 'profesional') {
+            const conTurno = new Set(mundo.tablas.turnos.filter((t) => t.tenant_id === s.tenantId && t.profesional_id === s.profesionalId).map((t) => t.paciente_id))
+            pacs = pacs.filter((p) => p.profesional_id === s.profesionalId || conTurno.has(p.id))
+        }
+        return pacs.map((p) => ({ id: p.id, nombre: p.nombre, apellido: p.apellido, nro_historia_clinica: null, ...(s.rol === 'profesional' ? {} : { dni: p.dni, telefono: p.telefono }) }))
+    },
     searchPacientes: async (texto: string, limit = 20) => {
         const s = sesionActual(); if (!s) return []
         const tokens = norm(texto).split(/\s+/).filter(Boolean)

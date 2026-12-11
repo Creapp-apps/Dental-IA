@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 type P = { id: string; nombre: string; apellido: string }
 let pacientes: P[] = []
-const sin = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+const sin = (s: string) => s.toLowerCase() // ilike de Postgres: ignora mayúsculas pero NO tildes
 // Imita a searchPacientes real: 1 palabra → ilike en nombre/apellido; 2+ palabras → solo las dos primeras (apellido+nombre o nombre+apellido); orden por apellido; tope = limit.
 const searchPacientes = vi.fn(async (texto: string, limit = 20) => {
     const t = sin(texto.trim()).split(/\s+/).filter(Boolean)
@@ -14,7 +14,7 @@ const searchPacientes = vi.fn(async (texto: string, limit = 20) => {
     }
     return pacientes.filter(coincide).sort((x, y) => x.apellido.localeCompare(y.apellido)).slice(0, tope)
 })
-vi.mock('@/lib/supabase/queries', () => ({ searchPacientes: (...a: [string, number?]) => searchPacientes(...a), getProfesionales: vi.fn(), getTiposTratamiento: vi.fn() }))
+vi.mock('@/lib/supabase/queries', () => ({ searchPacientes: (...a: [string, number?]) => searchPacientes(...a), getPacientesParaResolver: async () => pacientes, getProfesionales: vi.fn(), getTiposTratamiento: vi.fn() }))
 
 import { resolverPaciente } from './resolvedores'
 
@@ -53,5 +53,22 @@ describe('resolverPaciente: errores de oído (fonética rioplatense)', () => {
     it('si hay dos que suenan igual (Maza y Masa) pregunta cuál, no elige uno', async () => {
         pacientes.push({ id: 'masa', nombre: 'Juan Sebastian', apellido: 'Masa' })
         expect((await resolverPaciente('Juan Sebastián Massa')).tipo).toBe('pregunta')
+    })
+})
+
+describe('resolverPaciente: apellidos con tilde en la base y dichos sin ella o por sonido', () => {
+    it.each([['Ana Perez'], ['Ana Peres'], ['Ana Pérez'], ['Ana Péres']])('"%s" encuentra a "Pérez, Ana" aunque la base la tenga con tilde', async (dicho) => {
+        pacientes.push({ id: 'perez', nombre: 'Ana', apellido: 'Pérez' }, { id: 'otra', nombre: 'Ana', apellido: 'Paz' })
+        expect(await resolverPaciente(dicho)).toMatchObject({ tipo: 'ok', id: 'perez' })
+    })
+    it.each([['Luis Gomez'], ['Luis Gomes'], ['Luis Gómez']])('"%s" encuentra a "Gómez, Luis"', async (dicho) => {
+        pacientes.push({ id: 'gomez', nombre: 'Luis', apellido: 'Gómez' })
+        expect(await resolverPaciente(dicho)).toMatchObject({ tipo: 'ok', id: 'gomez' })
+    })
+    it('lo busca entre los pacientes que el usuario puede ver (la lista completa la acota el alcance en la query)', async () => {
+        pacientes.push({ id: 'perez', nombre: 'Ana', apellido: 'Pérez' })
+        await resolverPaciente('Ana Peres')
+        // el camino por texto se intentó primero; solo si falló se pidió la lista completa
+        expect(searchPacientes).toHaveBeenCalledTimes(1)
     })
 })

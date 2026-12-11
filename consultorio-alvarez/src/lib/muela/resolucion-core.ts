@@ -43,7 +43,7 @@ function tokenCoincide(token: string, palabras: string[], etiquetaNorm: string):
 /**
  * Clave fonética del español rioplatense (seseo): palabras que SUENAN igual dan la misma clave.
  * Sirve para los errores de oído del reconocimiento de voz ("Massa" por "Maza", "Cebastián" por "Sebastián").
- * s/z/c(e,i) → s · c/qu/k → k · v → b · ll → y · h muda · g(e,i) → j · letras dobles → una.
+ * s/z/c(e,i) → s · c/qu/k → k · v → b · ll/sh → y · h muda · g(e,i)/x inicial → j · x → ks · ph → f · letras dobles → una.
  */
 export function claveFonetica(texto: string): string {
     return norm(texto)
@@ -51,7 +51,11 @@ export function claveFonetica(texto: string): string {
         .filter(Boolean)
         .map((w) => w
             .replace(/ch/g, '#')
+            .replace(/sh/g, 'y')
+            .replace(/ph/g, 'f')
             .replace(/h/g, '')
+            .replace(/^x/, 'j')
+            .replace(/x/g, 'ks')
             .replace(/ll/g, 'y')
             .replace(/qu/g, 'k')
             .replace(/c(?=[ei])/g, 's')
@@ -61,26 +65,6 @@ export function claveFonetica(texto: string): string {
             .replace(/g(?=[ei])/g, 'j')
             .replace(/(.)\1+/g, '$1'))
         .join(' ')
-}
-
-const MAX_VARIANTES = 24
-
-/**
- * Ortografías alternativas de una palabra dicha, para BUSCAR en la base (que filtra por texto, no por sonido):
- * letras dobles colapsadas y s/z/c intercambiadas ("massa" → masa, maza, maca). Acotada.
- */
-export function variantesOrtograficas(palabra: string): string[] {
-    const base = norm(palabra).replace(/\s/g, '')
-    if (!base) return []
-    const colapsada = base.replace(/(.)\1+/g, '$1')
-    const resultado = new Set<string>([base, colapsada])
-    let parciales = [colapsada]
-    for (let i = 0; i < colapsada.length && parciales.length < MAX_VARIANTES; i++) {
-        if (!'szc'.includes(colapsada[i])) continue
-        parciales = parciales.flatMap((v) => ['s', 'z', 'c'].map((l) => v.slice(0, i) + l + v.slice(i + 1))).slice(0, MAX_VARIANTES)
-        parciales.forEach((v) => resultado.add(v))
-    }
-    return [...resultado].slice(0, MAX_VARIANTES)
 }
 
 function elegir<T>(items: T[], tokens: string[], etiqueta: (t: T) => string, forma: (s: string) => string, maxOpciones: number): Resolucion<T> {

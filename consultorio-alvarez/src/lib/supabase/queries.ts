@@ -484,6 +484,32 @@ export async function getPacientesCompactos(limit: number = 5000) {
     return all as any[]
 }
 
+/**
+ * Todos los pacientes que el usuario puede ver (compactos), para resolver por nombre en memoria cuando la búsqueda
+ * por texto no encuentra a nadie (errores de oído de la voz, tildes distintas). Respeta el alcance del profesional.
+ */
+export async function getPacientesParaResolver(limit: number = 5000) {
+    const supabase = getAdmin()
+    const tenantId = await getTenantId()
+    if (!tenantId) return []
+    const scope = await idsPacientesDelProfesional()
+    if (scope !== null && scope.length === 0) return []
+    const { camposCompactos } = await origenPacientes()
+
+    const PAGE = 1000
+    const todos: any[] = []
+    for (let desde = 0; desde < limit; desde += PAGE) {
+        let q = supabase.from('pacientes').select(camposCompactos).eq('tenant_id', tenantId)
+            .order('apellido', { ascending: true }).order('id', { ascending: true }).range(desde, Math.min(desde + PAGE, limit) - 1)
+        if (scope !== null) q = q.in('id', scope)
+        const { data, error } = await q
+        if (error) { console.error('getPacientesParaResolver:', error); break }
+        todos.push(...(data ?? []))
+        if ((data ?? []).length < PAGE) break
+    }
+    return todos
+}
+
 export async function searchPacientes(searchTerm: string, limit: number = 20, compact: boolean = true) {
     const supabase = getAdmin()
     const tenantId = await getTenantId()

@@ -1,22 +1,12 @@
 import { describe, it, expect } from 'vitest'
-import { claveFonetica, variantesOrtograficas, resolverPorNombre } from './resolucion-core'
+import { claveFonetica, resolverPorNombre } from './resolucion-core'
 
 describe('claveFonetica (español rioplatense: seseo)', () => {
     it.each([
         ['maza', 'massa'], ['maza', 'masa'], ['sebastian', 'cebastian'], ['vega', 'bega'],
-        ['llanos', 'yanos'], ['gimenez', 'jimenez'], ['quiroga', 'kiroga'], ['ibarra', 'ivarra'], ['hernandez', 'ernandez'],
+        ['llanos', 'yanos'], ['gimenez', 'jimenez'], ['quiroga', 'kiroga'], ['ibarra', 'ivarra'], ['hernandez', 'ernandez'], ['ximena', 'jimena'], ['ximena', 'gimena'], ['alexis', 'aleksis'], ['yamila', 'shamila'],
     ])('%s suena igual que %s', (a, b) => expect(claveFonetica(a)).toBe(claveFonetica(b)))
     it.each([['maza', 'mata'], ['perez', 'paez'], ['casa', 'cosa']])('%s NO suena igual que %s', (a, b) => expect(claveFonetica(a)).not.toBe(claveFonetica(b)))
-})
-
-describe('variantesOrtograficas', () => {
-    it('"massa" incluye "maza" y "masa" (para buscar en la base, que filtra por texto)', () => {
-        const v = variantesOrtograficas('massa')
-        expect(v).toEqual(expect.arrayContaining(['massa', 'maza', 'masa', 'maca']))
-    })
-    it('está acotada (palabras con muchas s/z/c no explotan)', () => {
-        expect(variantesOrtograficas('cesarcizzassc').length).toBeLessThanOrEqual(24)
-    })
 })
 
 describe('resolverPorNombre con oído', () => {

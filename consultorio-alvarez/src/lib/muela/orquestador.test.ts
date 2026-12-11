@@ -34,6 +34,8 @@ const getProfesionales = vi.fn()
 vi.mock('@/lib/supabase/queries', () => ({
     getTurnosSemana: (...a: unknown[]) => getTurnosSemana(...a),
     searchPacientes: (...a: unknown[]) => searchPacientes(...a),
+    // lista completa de pacientes VISIBLES (ya acotada por alcance en la query real): en estos tests, nadie más
+    getPacientesParaResolver: async () => [],
     getProfesionales: (...a: unknown[]) => getProfesionales(...a),
 }))
 vi.mock('@/lib/receso/receso-core', () => ({ hoyEnAR: () => '2026-12-09' }))
