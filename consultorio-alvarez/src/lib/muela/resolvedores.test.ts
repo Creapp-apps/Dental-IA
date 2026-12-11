@@ -40,3 +40,18 @@ describe('resolverPaciente: nombres de 3 palabras con tilde', () => {
         expect((await resolverPaciente('Juan Sebastian Maz')) .tipo).toBe('pregunta')
     })
 })
+
+describe('resolverPaciente: errores de oído (fonética rioplatense)', () => {
+    it.each([['Juan Sebastián Massa'], ['Juan Sebastian Masa'], ['Juan Cebastian Maza']])('"%s" encuentra a Maza, Juan Sebastian', async (dicho) => {
+        for (let i = 0; i < 30; i++) pacientes.push({ id: `s${i}`, nombre: 'Sebastián', apellido: `Abad${String(i).padStart(2, '0')}` })
+        expect(await resolverPaciente(dicho)).toMatchObject({ tipo: 'ok', id: 'maza' })
+    })
+    it('la fonética no inventa: "Massa" solo sigue sin encontrar a "Pérez"', async () => {
+        pacientes.push({ id: 'perez', nombre: 'Ana', apellido: 'Pérez' })
+        expect(await resolverPaciente('Ana Gómez')).toMatchObject({ tipo: 'pregunta' })
+    })
+    it('si hay dos que suenan igual (Maza y Masa) pregunta cuál, no elige uno', async () => {
+        pacientes.push({ id: 'masa', nombre: 'Juan Sebastian', apellido: 'Masa' })
+        expect((await resolverPaciente('Juan Sebastián Massa')).tipo).toBe('pregunta')
+    })
+})

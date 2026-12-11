@@ -1,7 +1,7 @@
 // Resolvedores de nombres → registros reales (servidor). Usan las queries existentes, que ya
 // acotan por rol (el profesional solo encuentra a sus pacientes).
 import { getProfesionales, getTiposTratamiento, searchPacientes } from '@/lib/supabase/queries'
-import { preguntaAmbiguedad, resolverPorNombre, tokensDeNombre } from './resolucion-core'
+import { preguntaAmbiguedad, resolverPorNombre, tokensDeNombre, variantesOrtograficas } from './resolucion-core'
 
 export const etiquetaPaciente = (p: { nombre?: string | null; apellido?: string | null }) => [p.nombre, p.apellido].filter(Boolean).join(' ')
 export const etiquetaProf = etiquetaPaciente
@@ -25,8 +25,13 @@ export async function resolverPaciente(texto: string): Promise<ResuelveOk<any> |
         // no encuentra nada, y buscar una sola palabra ("Sebastián") puede dejar afuera al que se busca.
         // Buscamos cada palabra por separado, juntamos los candidatos y dejamos que el resolvedor los filtre por todas.
         const vistos = new Map<string, any>()
-        for (const palabra of tokensDeNombre(texto).filter((t) => t.length >= 2)) {
-            for (const c of await searchPacientes(palabra, 25)) vistos.set(c.id, c)
+        const busquedas = tokensDeNombre(texto)
+            .filter((t) => t.length >= 2)
+            // También las ortografías que suenan igual: la base filtra por texto, y el oído se equivoca ("Massa" por "Maza").
+            .flatMap((palabra) => variantesOrtograficas(palabra))
+        const unicas = [...new Set(busquedas)]
+        for (const lote of await Promise.all(unicas.map((v) => searchPacientes(v, 25)))) {
+            for (const c of lote) vistos.set(c.id, c)
         }
         candidatos = [...vistos.values()]
     }
