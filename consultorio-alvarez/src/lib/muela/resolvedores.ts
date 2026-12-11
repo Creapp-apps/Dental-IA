@@ -1,7 +1,7 @@
 // Resolvedores de nombres → registros reales (servidor). Usan las queries existentes, que ya
 // acotan por rol (el profesional solo encuentra a sus pacientes).
 import { getProfesionales, getTiposTratamiento, searchPacientes } from '@/lib/supabase/queries'
-import { preguntaAmbiguedad, resolverPorNombre } from './resolucion-core'
+import { preguntaAmbiguedad, resolverPorNombre, tokensDeNombre } from './resolucion-core'
 
 export const etiquetaPaciente = (p: { nombre?: string | null; apellido?: string | null }) => [p.nombre, p.apellido].filter(Boolean).join(' ')
 export const etiquetaProf = etiquetaPaciente
@@ -19,11 +19,16 @@ export async function resolverProfesionalOpcional(texto: string | undefined): Pr
 }
 
 export async function resolverPaciente(texto: string): Promise<ResuelveOk<any> | ResuelvePregunta> {
-    let candidatos = await searchPacientes(texto, 10)
-    if (candidatos.length === 0) {
-        // El buscador exige que todo el texto aparezca; si falla, probamos con la palabra más larga.
-        const palabra = [...texto.split(/\s+/)].sort((a, b) => b.length - a.length)[0]
-        if (palabra && palabra !== texto) candidatos = await searchPacientes(palabra, 10)
+    let candidatos = await searchPacientes(texto, 25)
+    if (resolverPorNombre<any>(candidatos, texto, etiquetaPaciente).tipo === 'ninguno') {
+        // El buscador solo cruza las dos primeras palabras y corta por orden alfabético: con "Juan Sebastián Maza"
+        // no encuentra nada, y buscar una sola palabra ("Sebastián") puede dejar afuera al que se busca.
+        // Buscamos cada palabra por separado, juntamos los candidatos y dejamos que el resolvedor los filtre por todas.
+        const vistos = new Map<string, any>()
+        for (const palabra of tokensDeNombre(texto).filter((t) => t.length >= 2)) {
+            for (const c of await searchPacientes(palabra, 25)) vistos.set(c.id, c)
+        }
+        candidatos = [...vistos.values()]
     }
     const r = resolverPorNombre<any>(candidatos, texto, etiquetaPaciente)
     if (r.tipo === 'unico') return { tipo: 'ok', id: r.item.id as string, nombre: etiquetaPaciente(r.item), item: r.item }
