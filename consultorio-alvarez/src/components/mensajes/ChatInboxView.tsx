@@ -39,7 +39,9 @@ import {
     Paperclip,
     Mic,
     Trash2,
-    FileText
+    FileText,
+    Check,
+    CheckCheck
 } from 'lucide-react'
 import type { GrabadorVoz } from '@/lib/audio/grabador-voz'
 import { cn } from '@/lib/utils'
@@ -176,6 +178,78 @@ function formatDiaLargo(iso: string): string {
 function formatFechaHoraMensaje(iso: string): string {
     const hora = new Date(iso).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })
     return `${formatDiaLargo(iso)} - ${hora}`
+}
+
+function RailSeccion({ label, children }: { label: string, children: ReactNode }) {
+    return (
+        <div className="mb-2">
+            <p className="px-2.5 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wide text-[#667781] dark:text-[#8696a0]">{label}</p>
+            <div className="flex flex-col gap-0.5">{children}</div>
+        </div>
+    )
+}
+
+function RailItem({ activo, onClick, icono, label, count, alerta }: {
+    activo: boolean, onClick: () => void, icono: ReactNode, label: string, count?: number, alerta?: boolean
+}) {
+    return (
+        <button
+            type="button"
+            onClick={onClick}
+            aria-current={activo ? 'true' : undefined}
+            className={cn(
+                'flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm text-left transition-colors cursor-pointer',
+                activo
+                    ? 'bg-[#d9fdd3] text-[#111b21] font-semibold dark:bg-[#103529] dark:text-[#e9edef]'
+                    : 'text-[#3b4a54] dark:text-[#aebac1] hover:bg-black/5 dark:hover:bg-white/5'
+            )}
+        >
+            <span className="grid h-5 w-5 shrink-0 place-items-center text-[#54656f] dark:text-[#8696a0]">{icono}</span>
+            <span className="min-w-0 flex-1 truncate">{label}</span>
+            {count !== undefined && (
+                alerta
+                    ? <span className="rounded-full bg-[#25d366] px-1.5 py-0.5 text-[11px] font-semibold leading-none text-white tabular-nums">{count}</span>
+                    : <span className="text-xs tabular-nums text-[#667781] dark:text-[#8696a0]">{count}</span>
+            )}
+        </button>
+    )
+}
+
+const ETIQUETA_ESTADO: Record<string, string> = {
+    BOT: 'Atiende el bot',
+    HUMANO_PENDIENTE: 'Esperando atención',
+    HUMANO_ATENDIENDO: 'Atendiendo una persona',
+    CERRADO: 'Cerrado',
+}
+
+/** Solo la hora, estilo WhatsApp. Ej: "09:23". */
+function formatHora(iso: string): string {
+    return new Date(iso).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false })
+}
+
+/** Etiqueta del separador de día: "Hoy", "Ayer" o fecha larga. */
+function etiquetaDia(iso: string): string {
+    const d = new Date(iso)
+    const hoy = new Date()
+    const ayer = new Date()
+    ayer.setDate(hoy.getDate() - 1)
+    if (d.toDateString() === hoy.toDateString()) return 'Hoy'
+    if (d.toDateString() === ayer.toDateString()) return 'Ayer'
+    return formatDiaLargo(iso)
+}
+
+/** Tildes de estado del mensaje saliente: 1 gris = enviado, 2 grises = entregado, 2 celestes = leído. */
+function TicksEstado({ estado, temporal }: { estado?: string | null, temporal?: boolean }) {
+    if (temporal) return <Clock className="h-3 w-3 text-[#667781] dark:text-[#8696a0]" aria-label="Enviando" />
+    if (estado === 'fallido') return <AlertCircle className="h-3.5 w-3.5 text-red-500" aria-label="No se pudo enviar" />
+    if (estado === 'leido') return <CheckCheck className="h-4 w-4 text-[#53bdeb]" aria-label="Leído" />
+    if (estado === 'entregado') return <CheckCheck className="h-4 w-4 text-[#667781] dark:text-[#8696a0]" aria-label="Entregado" />
+    return <Check className="h-4 w-4 text-[#667781] dark:text-[#8696a0]" aria-label="Enviado" />
+}
+
+/** Quita la firma "[Nombre]\n" del texto de un mensaje de operador: el nombre ya se muestra arriba. */
+function sinFirma(texto: string): string {
+    return texto.replace(/^\[[^\]\n]+\]\n/, '')
 }
 
 /**
@@ -431,6 +505,14 @@ export function ChatInboxView({
                             if (prev.some(m => m.id === nuevo.id || (m.wa_message_id && m.wa_message_id === nuevo.wa_message_id))) {
                                 return prev
                             }
+                            // El INSERT real puede llegar antes que la respuesta del server action:
+                            // si hay una burbuja optimista igual, la reemplaza (si no, se vería doble).
+                            const idxOpt = prev.findIndex(m => m.id.startsWith('temp-') && m.remitente === nuevo.remitente && m.contenido === nuevo.contenido)
+                            if (idxOpt !== -1) {
+                                const copia = [...prev]
+                                copia[idxOpt] = nuevo
+                                return copia
+                            }
                             return [...prev, nuevo]
                         })
                         setTimeout(() => scrollToBottom('smooth'), 100)
@@ -523,6 +605,13 @@ export function ChatInboxView({
             setMensajes(prev => prev.filter(m => m.id !== mensajeOptimista.id))
             setTextoInput(textoParaEnviar)
         } else {
+            // Reemplazar la burbuja optimista por el mensaje real (o quitarla si el realtime ya lo trajo).
+            const real = res.mensaje
+            setMensajes(prev => {
+                if (!real) return prev
+                if (prev.some(m => m.id === real.id)) return prev.filter(m => m.id !== mensajeOptimista.id)
+                return prev.map(m => m.id === mensajeOptimista.id ? real : m)
+            })
             // Actualizar estado local a HUMANO_ATENDIENDO
             setConversaciones(prev => prev.map(c => c.id === conversacionActivaId ? {
                 ...c,
@@ -763,13 +852,13 @@ export function ChatInboxView({
                                     transition={{ duration: 0.22, delay: Math.min(index, 6) * 0.03, ease: [0.22, 1, 0.36, 1] }}
                                     onClick={() => setConversacionActivaId(conv.id)}
                                     className={cn(
-                                        'w-full p-3.5 text-left flex items-start gap-3 transition-colors relative hover:bg-accent/40',
-                                        isSelected && 'bg-primary/10 hover:bg-primary/15 border-l-4 border-primary'
+                                        'w-full px-4 py-3 text-left flex items-start gap-3.5 transition-colors relative hover:bg-accent/40 border-b border-border/30',
+                                        isSelected && 'bg-[#f0f2f5] hover:bg-[#f0f2f5] dark:bg-[#2a3942] dark:hover:bg-[#2a3942]'
                                     )}
                                 >
                                     {/* Avatar con estado */}
                                     <div className="relative shrink-0">
-                                        <div className="h-10 w-10 rounded-full bg-primary/20 text-primary flex items-center justify-center font-bold text-xs">
+                                        <div className="h-12 w-12 rounded-full bg-[#dfe5e7] text-[#54656f] dark:bg-[#6a7175] dark:text-[#e9edef] flex items-center justify-center font-semibold text-sm">
                                             {iniciales}
                                         </div>
                                         <span 
@@ -785,15 +874,15 @@ export function ChatInboxView({
                                     {/* Info principal */}
                                     <div className="flex-1 min-w-0">
                                         <div className="flex items-center justify-between gap-1 mb-0.5">
-                                            <span className="font-semibold text-xs truncate text-foreground">
+                                            <span className="font-medium text-[15px] truncate text-foreground">
                                                 {nombre}
                                             </span>
-                                            <span className="text-[11px] font-bold text-foreground/80 shrink-0 font-mono">
+                                            <span className={cn("text-xs shrink-0", conv.no_leidos_operador > 0 ? "text-[#00a884] font-medium" : "text-muted-foreground")}>
                                                 {formatFechaChat(conv.ultimo_mensaje_at)}
                                             </span>
                                         </div>
 
-                                        <p className="text-xs text-muted-foreground truncate line-clamp-1">
+                                        <p className="text-sm text-muted-foreground truncate line-clamp-1">
                                             {conv.ultimo_mensaje_texto || 'Sin mensajes recientes'}
                                         </p>
 
@@ -808,7 +897,7 @@ export function ChatInboxView({
                                             </span>
 
                                             {conv.no_leidos_operador > 0 && (
-                                                <span className="h-4 min-w-4 px-1 rounded-full bg-primary text-primary-foreground font-bold flex items-center justify-center text-[10px]">
+                                                <span className="h-5 min-w-5 px-1.5 rounded-full bg-[#25d366] text-white font-semibold flex items-center justify-center text-xs">
                                                     {conv.no_leidos_operador}
                                                 </span>
                                             )}
@@ -848,29 +937,72 @@ export function ChatInboxView({
     const pendientesCount = conversaciones.filter(c => c.estado === 'HUMANO_PENDIENTE').length
 
     return (
-        <div className="flex h-[calc(100dvh-4.5rem)] lg:h-[calc(100dvh-5.5rem)] rounded-none border-0 shadow-none lg:rounded-2xl lg:border lg:border-border/80 lg:shadow-xl bg-card overflow-hidden backdrop-blur-md">
+        <div className="flex h-[calc(100dvh-4.5rem)] lg:h-dvh lg:-m-8 rounded-none border-0 shadow-none bg-white dark:bg-[#111b21] overflow-hidden">
             {/* ── COLUMNA IZQUIERDA: LISTA DE CHATS ──
                 En mobile es una sola columna por vez: la lista se oculta cuando hay
                 una conversación abierta (se vuelve con la flecha del header). */}
             <div className={cn(
-                'w-full md:w-96 border-r border-border flex-col bg-muted/20 shrink-0',
+                'w-full md:w-auto shrink-0',
                 conversacionActivaId ? 'hidden md:flex' : 'flex'
             )}>
+            {/* Riel lateral de filtros (desktop): acceso directo a cada estado, estilo The Green God. */}
+            <nav
+                aria-label="Filtros de la bandeja"
+                className="hidden lg:flex w-56 shrink-0 flex-col gap-0.5 overflow-y-auto border-r border-black/10 dark:border-white/10 bg-[#f7f8f8] dark:bg-[#0b141a] p-3"
+            >
+                <RailSeccion label="Chats">
+                    <RailItem
+                        activo={filtro === 'todos'}
+                        onClick={() => setFiltro('todos')}
+                        icono={<MessageSquare className="h-4 w-4" />}
+                        label="Todos"
+                        count={activasFiltradas.length}
+                    />
+                </RailSeccion>
+                <RailSeccion label="Estado">
+                    {CARRILES.map(k => (
+                        <RailItem
+                            key={k}
+                            activo={filtro === k}
+                            onClick={() => setFiltro(k)}
+                            icono={<span className={cn('h-2.5 w-2.5 rounded-full', CARRIL_UI[k].punto)} aria-hidden="true" />}
+                            label={CARRIL_UI[k].chip.replace(/^\S+\s/, '')}
+                            count={porCarril[k].length}
+                            alerta={(k === 'rojo' || k === 'amarillo') && porCarril[k].length > 0}
+                        />
+                    ))}
+                    <RailItem
+                        activo={filtro === 'cerrados'}
+                        onClick={() => setFiltro('cerrados')}
+                        icono={<CheckCircle2 className="h-4 w-4" />}
+                        label="Cerrados"
+                        count={cerradas ? cerradasFiltradas.length : undefined}
+                    />
+                </RailSeccion>
+                <RailSeccion label="Fecha">
+                    {([
+                        { id: 'todas', label: 'Todas' },
+                        { id: 'hoy', label: 'Hoy' },
+                        { id: '7dias', label: '7 días' },
+                        { id: 'mes', label: 'Mes' }
+                    ] as const).map(opt => (
+                        <RailItem
+                            key={opt.id}
+                            activo={filtroFecha === opt.id}
+                            onClick={() => setFiltroFecha(opt.id)}
+                            icono={<Calendar className="h-4 w-4" />}
+                            label={opt.label}
+                        />
+                    ))}
+                </RailSeccion>
+            </nav>
+            <div className="w-full md:w-[24rem] border-r border-black/10 dark:border-white/10 flex flex-col bg-white dark:bg-[#111b21]">
                 {/* Cabecera & Buscador */}
-                <div className="p-4 border-b border-border space-y-3 bg-card/60">
+                <div className="px-4 pt-4 pb-3 space-y-3">
                     <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-2">
-                            <div className="p-2 rounded-xl bg-primary/10 text-primary">
-                                <MessageSquare className="h-5 w-5" />
-                            </div>
-                            <div>
-                                <h1 className="text-base font-bold tracking-tight">Mensajes WhatsApp</h1>
-                                <p className="text-xs text-muted-foreground">Bandeja Multiatención</p>
-                            </div>
-                        </div>
-
+                        <h1 className="text-[22px] font-bold tracking-tight text-[#111b21] dark:text-[#e9edef]">Chats</h1>
                         {pendientesCount > 0 && (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30 animate-pulse">
+                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-500/15 text-amber-600 dark:text-amber-400 animate-pulse">
                                 <AlertCircle className="h-3 w-3" />
                                 {pendientesCount} {pendientesCount === 1 ? 'urgencia' : 'urgencias'}
                             </span>
@@ -879,23 +1011,23 @@ export function ChatInboxView({
 
                     {/* Barra de búsqueda */}
                     <div className="relative">
-                        <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+                        <Search className="absolute left-3.5 top-2.5 h-4 w-4 text-[#54656f] dark:text-[#8696a0]" />
                         <input
                             type="text"
-                            placeholder="Buscar paciente, teléfono o texto..."
+                            placeholder="Buscar paciente, teléfono o texto"
                             value={searchQuery}
                             onChange={e => setSearchQuery(e.target.value)}
-                            className="w-full pl-9 pr-3 py-1.5 text-xs rounded-xl bg-background border border-border focus:outline-none focus:ring-2 focus:ring-primary/40 transition-all placeholder:text-muted-foreground/60"
+                            className="w-full pl-10 pr-3 py-2 text-sm rounded-full bg-[#f0f2f5] dark:bg-[#202c33] text-[#111b21] dark:text-[#e9edef] border-0 focus:outline-none focus:ring-2 focus:ring-[#00a884]/40 transition-all placeholder:text-[#667781] dark:placeholder:text-[#8696a0]"
                         />
                     </div>
 
-                    {/* Chips de carril (triage) */}
-                    <div className="flex gap-1 overflow-x-auto pb-1 scrollbar-none text-xs">
+                    {/* Chips de carril (triage): en desktop viven en el riel lateral */}
+                    <div className="flex gap-1.5 overflow-x-auto pb-0.5 scrollbar-none lg:hidden">
                         <button
                             onClick={() => setFiltro('todos')}
                             className={cn(
-                                'px-2.5 py-1 rounded-lg font-medium whitespace-nowrap transition-colors',
-                                filtro === 'todos' ? 'bg-primary text-primary-foreground shadow-sm' : 'bg-muted/70 text-muted-foreground hover:bg-muted'
+                                'px-3 py-1 rounded-full text-[13px] font-medium whitespace-nowrap transition-colors',
+                                filtro === 'todos' ? 'bg-[#d9fdd3] text-[#008069] dark:bg-[#103529] dark:text-[#25d366]' : 'bg-[#f0f2f5] dark:bg-[#202c33] text-[#54656f] dark:text-[#8696a0] hover:bg-[#e6e9ec] dark:hover:bg-[#2a3942]'
                             )}
                         >
                             Todo <span className="opacity-70">{activasFiltradas.length}</span>
@@ -905,8 +1037,8 @@ export function ChatInboxView({
                                 key={k}
                                 onClick={() => setFiltro(k)}
                                 className={cn(
-                                    'px-2.5 py-1 rounded-lg font-medium whitespace-nowrap transition-colors',
-                                    filtro === k ? CARRIL_UI[k].chipActivo : 'bg-muted/70 text-muted-foreground hover:bg-muted'
+                                    'px-3 py-1 rounded-full text-[13px] font-medium whitespace-nowrap transition-colors',
+                                    filtro === k ? CARRIL_UI[k].chipActivo : 'bg-[#f0f2f5] dark:bg-[#202c33] text-[#54656f] dark:text-[#8696a0] hover:bg-[#e6e9ec] dark:hover:bg-[#2a3942]'
                                 )}
                             >
                                 {CARRIL_UI[k].chip} <span className="opacity-70">{porCarril[k].length}</span>
@@ -915,8 +1047,8 @@ export function ChatInboxView({
                         <button
                             onClick={() => setFiltro('cerrados')}
                             className={cn(
-                                'px-2.5 py-1 rounded-lg font-medium whitespace-nowrap transition-colors',
-                                filtro === 'cerrados' ? 'bg-primary text-primary-foreground shadow-sm' : 'bg-muted/70 text-muted-foreground hover:bg-muted'
+                                'px-3 py-1 rounded-full text-[13px] font-medium whitespace-nowrap transition-colors',
+                                filtro === 'cerrados' ? 'bg-[#d9fdd3] text-[#008069] dark:bg-[#103529] dark:text-[#25d366]' : 'bg-[#f0f2f5] dark:bg-[#202c33] text-[#54656f] dark:text-[#8696a0] hover:bg-[#e6e9ec] dark:hover:bg-[#2a3942]'
                             )}
                         >
                             Cerrados{cerradas ? <> <span className="opacity-70">{cerradasFiltradas.length}</span></> : null}
@@ -924,9 +1056,9 @@ export function ChatInboxView({
                     </div>
 
                     {/* Filtro por fecha */}
-                    <div className="flex gap-1 overflow-x-auto pb-1 scrollbar-none text-xs">
-                        <span className="flex items-center text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/70 pr-1 shrink-0">
-                            Fecha:
+                    <div className="flex gap-1.5 overflow-x-auto pb-0.5 scrollbar-none lg:hidden">
+                        <span className="flex items-center text-[11px] text-[#667781] dark:text-[#8696a0] pr-1 shrink-0">
+                            Fecha
                         </span>
                         {([
                             { id: 'todas', label: 'Todas' },
@@ -938,8 +1070,8 @@ export function ChatInboxView({
                                 key={opt.id}
                                 onClick={() => setFiltroFecha(opt.id)}
                                 className={cn(
-                                    'px-2.5 py-1 rounded-lg font-medium whitespace-nowrap transition-colors',
-                                    filtroFecha === opt.id ? 'bg-primary text-primary-foreground shadow-sm' : 'bg-muted/70 text-muted-foreground hover:bg-muted'
+                                    'px-3 py-1 rounded-full text-[13px] font-medium whitespace-nowrap transition-colors',
+                                    filtroFecha === opt.id ? 'bg-[#d9fdd3] text-[#008069] dark:bg-[#103529] dark:text-[#25d366]' : 'bg-[#f0f2f5] dark:bg-[#202c33] text-[#54656f] dark:text-[#8696a0] hover:bg-[#e6e9ec] dark:hover:bg-[#2a3942]'
                                 )}
                             >
                                 {opt.label}
@@ -996,13 +1128,12 @@ export function ChatInboxView({
                                                 onClick={() => setColapsados(prev => ({ ...prev, [k]: !prev[k] }))}
                                                 aria-expanded={abierto}
                                                 className={cn(
-                                                    'w-full px-3.5 py-2 flex items-center gap-2 text-xs font-bold border-y sticky top-0 z-10 backdrop-blur-sm',
-                                                    CARRIL_UI[k].header
+                                                    'w-full px-4 py-2 flex items-center gap-2 text-[13px] font-medium sticky top-0 z-10 bg-white/95 dark:bg-[#111b21]/95 text-[#54656f] dark:text-[#8696a0] backdrop-blur-sm border-b border-black/5 dark:border-white/5'
                                                 )}
                                             >
                                                 <span className={cn('h-2 w-2 rounded-full shrink-0', CARRIL_UI[k].punto)} />
                                                 <span className="flex-1 text-left truncate">{CARRIL_UI[k].titulo}</span>
-                                                <span className="font-mono opacity-80">{items.length}</span>
+                                                <span className="opacity-80">{items.length}</span>
                                                 <motion.span
                                                     animate={{ rotate: abierto ? 0 : -90 }}
                                                     transition={{ duration: reduce ? 0 : 0.28, ease: [0.22, 1, 0.36, 1] }}
@@ -1042,6 +1173,7 @@ export function ChatInboxView({
                     </AnimatePresence>
                 </div>
             </div>
+            </div>
 
             {/* ── COLUMNA DERECHA: CHAT ACTIVO & MULTIATENCIÓN ── */}
             {conversacionActiva ? (
@@ -1050,10 +1182,10 @@ export function ChatInboxView({
                     initial={reduce ? false : { opacity: 0, x: 12 }}
                     animate={{ opacity: 1, x: 0 }}
                     transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-                    className="flex-1 min-w-0 flex flex-col bg-background/50 overflow-x-hidden"
+                    className="flex-1 min-w-0 flex flex-col overflow-x-hidden"
                 >
                     {/* Header del Chat */}
-                    <div className="px-3 sm:px-5 py-3 sm:py-3.5 border-b border-border bg-card/40 flex items-center justify-between gap-2 sm:gap-4">
+                    <div className="px-3 sm:px-4 py-2 bg-[#f0f2f5] dark:bg-[#202c33] flex items-center justify-between gap-2 sm:gap-4">
                         <div className="flex items-center gap-2 sm:gap-3 min-w-0">
                             <button
                                 type="button"
@@ -1064,14 +1196,14 @@ export function ChatInboxView({
                             >
                                 <ChevronLeft className="h-5 w-5" />
                             </button>
-                            <div className="h-10 w-10 rounded-full bg-primary/20 text-primary flex items-center justify-center font-bold text-sm shrink-0">
+                            <div className="h-10 w-10 rounded-full bg-[#dfe5e7] text-[#54656f] dark:bg-[#6a7175] dark:text-[#e9edef] flex items-center justify-center font-semibold text-sm shrink-0">
                                 {conversacionActiva.paciente 
                                     ? conversacionActiva.paciente.nombre.slice(0, 1) + conversacionActiva.paciente.apellido.slice(0, 1)
                                     : 'WA'}
                             </div>
                             <div className="min-w-0">
                                 <div className="flex items-center gap-2">
-                                    <h2 className="font-bold text-sm truncate">
+                                    <h2 className="font-medium text-base truncate text-[#111b21] dark:text-[#e9edef]">
                                         {conversacionActiva.paciente 
                                             ? `${conversacionActiva.paciente.nombre} ${conversacionActiva.paciente.apellido}`
                                             : conversacionActiva.nombre_contacto || `+${conversacionActiva.telefono}`}
@@ -1087,10 +1219,10 @@ export function ChatInboxView({
                                         </Link>
                                     )}
                                 </div>
-                                <p className="text-xs text-muted-foreground flex items-center gap-2">
-                                    <span className="font-mono">+{conversacionActiva.telefono}</span>
-                                    <span>•</span>
-                                    <span>Estado: <strong>{conversacionActiva.estado}</strong></span>
+                                <p className="text-xs text-[#667781] dark:text-[#8696a0] flex items-center gap-2">
+                                    <span>+{conversacionActiva.telefono}</span>
+                                    <span>·</span>
+                                    <span>{ETIQUETA_ESTADO[conversacionActiva.estado] ?? conversacionActiva.estado}</span>
                                 </p>
                             </div>
                         </div>
@@ -1101,7 +1233,7 @@ export function ChatInboxView({
                                 <button
                                     onClick={handleTomarChat}
                                     disabled={isPendingAction}
-                                    className="px-2.5 sm:px-3 py-1.5 rounded-xl bg-primary text-primary-foreground font-semibold text-xs flex items-center gap-1.5 shadow-sm hover:scale-[1.02] active:scale-[0.98] transition-all cursor-pointer"
+                                    className="px-3 py-1.5 rounded-full bg-[#00a884] hover:bg-[#029272] text-white font-medium text-xs flex items-center gap-1.5 transition-colors cursor-pointer"
                                 >
                                     <UserCheck className="h-3.5 w-3.5 shrink-0" />
                                     <span className="sm:hidden">Tomar</span>
@@ -1112,7 +1244,7 @@ export function ChatInboxView({
                                     <button
                                         onClick={() => handleCambiarEstado('BOT')}
                                         disabled={isPendingAction}
-                                        className="px-2.5 sm:px-3 py-1.5 rounded-xl bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30 font-medium text-xs flex items-center gap-1.5 hover:bg-emerald-500/25 transition-all cursor-pointer"
+                                        className="px-3 py-1.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30 font-medium text-xs flex items-center gap-1.5 hover:bg-emerald-500/25 transition-all cursor-pointer"
                                         title="Reactivar respuesta automática del bot"
                                     >
                                         <Bot className="h-3.5 w-3.5 shrink-0" />
@@ -1123,7 +1255,7 @@ export function ChatInboxView({
                                         <button
                                             onClick={() => handleCambiarEstado('CERRADO')}
                                             disabled={isPendingAction}
-                                            className="px-2.5 sm:px-3 py-1.5 rounded-xl bg-muted text-muted-foreground border border-border font-medium text-xs hover:bg-muted/80 transition-all cursor-pointer whitespace-nowrap"
+                                            className="px-3 py-1.5 rounded-full bg-white dark:bg-[#2a3942] text-[#54656f] dark:text-[#aebac1] border border-black/10 dark:border-white/10 font-medium text-xs hover:bg-muted/80 transition-all cursor-pointer whitespace-nowrap"
                                         >
                                             <span className="sm:hidden">Cerrar</span>
                                             <span className="hidden sm:inline">Finalizar Chat</span>
@@ -1180,7 +1312,11 @@ export function ChatInboxView({
                     </AnimatePresence>
 
                     {/* Feed de Mensajes */}
-                    <div ref={feedRef} className="flex-1 min-w-0 overflow-y-auto p-3 sm:p-5 space-y-3.5">
+                    <div
+                        ref={feedRef}
+                        className="flex-1 min-w-0 overflow-y-auto px-3 py-3 sm:px-[8%] sm:py-6 flex flex-col bg-[#efeae2] dark:bg-[#0b141a]"
+                        style={{ backgroundImage: 'radial-gradient(rgba(11,20,26,0.06) 1px, transparent 1px)', backgroundSize: '18px 18px' }}
+                    >
                         {/* Paginación hacia atrás: carga los mensajes anteriores de a 30. */}
                         {hayMasMensajes && !isLoadingMensajes && (
                             <div className="flex justify-center">
@@ -1208,82 +1344,92 @@ export function ChatInboxView({
                                 <p className="text-sm">No hay mensajes previos en esta conversación.</p>
                             </div>
                         ) : (
-                            mensajes.map((msg) => {
+                            mensajes.map((msg, i) => {
                                 const isPaciente = msg.remitente === 'paciente'
                                 const isBot = msg.remitente === 'bot'
                                 const isAgente = msg.remitente === 'agente'
+                                const prev = i > 0 ? mensajes[i - 1] : null
+                                const nuevoDia = !prev || new Date(prev.created_at).toDateString() !== new Date(msg.created_at).toDateString()
+                                const mismoRemitente = !!prev && !nuevoDia && prev.remitente === msg.remitente && prev.agente_nombre === msg.agente_nombre
+                                const texto = isAgente ? sinFirma(msg.contenido) : msg.contenido
+                                const esSaliente = !isPaciente
 
                                 return (
-                                    <motion.div
-                                        key={msg.id}
-                                        initial={reduce ? false : { opacity: 0, y: 8 }}
-                                        animate={{ opacity: 1, y: 0 }}
-                                        transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-                                        className={cn(
-                                            'flex flex-col max-w-[80%] md:max-w-[70%]',
-                                            isPaciente ? 'self-start items-start' : 'self-end items-end'
-                                        )}
-                                    >
-                                        {/* Remitente Header */}
-                                        <div className="flex items-center gap-1.5 mb-1 px-1 text-[11px] text-muted-foreground">
-                                            {isPaciente && <span>{conversacionActiva.paciente?.nombre || 'Paciente'}</span>}
-                                            {isBot && (
-                                                <span className="inline-flex items-center gap-1 font-semibold text-emerald-600 dark:text-emerald-400">
-                                                    <Bot className="h-3 w-3" />
-                                                    Bot Asistente
+                                    <div key={msg.id} className="flex flex-col">
+                                        {nuevoDia && (
+                                            <div className="flex justify-center my-3">
+                                                <span className="px-3 py-1 rounded-lg text-xs shadow-sm bg-white/90 text-[#54656f] dark:bg-[#182229] dark:text-[#8696a0]">
+                                                    {etiquetaDia(msg.created_at)}
                                                 </span>
-                                            )}
-                                            {isAgente && (
-                                                <span className="inline-flex items-center gap-1 font-semibold text-primary">
-                                                    <UserCheck className="h-3 w-3" />
-                                                    {msg.agente_nombre || 'Operador'}
-                                                </span>
-                                            )}
-                                            <span>•</span>
-                                            <span className="font-mono text-[11px] font-bold text-foreground/90">
-                                                {formatFechaHoraMensaje(msg.created_at)}
-                                            </span>
-                                        </div>
-
-                                        {/* Burbuja de Mensaje */}
-                                        <div
-                                            className={cn(
-                                                'p-3.5 rounded-2xl text-xs md:text-sm shadow-sm whitespace-pre-wrap leading-relaxed',
-                                                isPaciente && 'bg-muted/80 text-foreground border border-border rounded-tl-sm',
-                                                isBot && 'bg-emerald-500/10 text-emerald-950 dark:text-emerald-100 border border-emerald-500/20 rounded-tr-sm',
-                                                isAgente && 'bg-primary text-primary-foreground rounded-tr-sm font-medium'
-                                            )}
-                                        >
-                                            {/* Foto, audio o documento adjunto si existe */}
-                                            {(msg.tipo === 'imagen' || msg.tipo === 'audio' || msg.tipo === 'documento') && msg.metadata?.media_url && (
-                                                <MediaMensaje tipo={msg.tipo} mediaUrl={msg.metadata.media_url} nombreArchivo={msg.metadata?.doc_filename} />
-                                            )}
-
-                                            <div>{msg.contenido}</div>
-                                        </div>
-
-                                        {/* Adjuntar a la ficha: solo para archivos entrantes del paciente */}
-                                        {isPaciente && (msg.tipo === 'imagen' || msg.tipo === 'documento') && msg.metadata?.media_url && (
-                                            <div className="mt-2">
-                                                {adjuntadosIds.has(msg.id) || (msg.metadata as any)?.adjuntado_ficha ? (
-                                                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-500/15 border border-emerald-500/30 rounded-lg px-3 py-1.5">
-                                                        <CheckCircle2 className="h-4 w-4 shrink-0" />
-                                                        Guardado en la ficha
-                                                    </span>
-                                                ) : (
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => handleAdjuntarFicha(msg.id)}
-                                                        disabled={adjuntandoId === msg.id}
-                                                        className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary bg-primary/10 hover:bg-primary/15 border border-primary/30 hover:border-primary/50 rounded-lg px-3 py-1.5 shadow-sm transition-colors disabled:opacity-50 cursor-pointer"
-                                                    >
-                                                        <Paperclip className="h-4 w-4 shrink-0" />
-                                                        {adjuntandoId === msg.id ? 'Adjuntando…' : 'Adjuntar a la ficha'}
-                                                    </button>
-                                                )}
                                             </div>
                                         )}
-                                    </motion.div>
+                                        <motion.div
+                                            initial={reduce ? false : { opacity: 0, y: 6 }}
+                                            animate={{ opacity: 1, y: 0 }}
+                                            transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+                                            className={cn(
+                                                'flex flex-col max-w-[85%] md:max-w-[65%]',
+                                                mismoRemitente ? 'mt-0.5' : 'mt-2',
+                                                esSaliente ? 'self-end items-end' : 'self-start items-start'
+                                            )}
+                                        >
+                                            {/* Burbuja de Mensaje */}
+                                            <div
+                                                className={cn(
+                                                    'relative px-2.5 pt-1.5 pb-1 rounded-lg text-sm shadow-[0_1px_0.5px_rgba(11,20,26,0.13)] whitespace-pre-wrap break-words leading-snug',
+                                                    isPaciente && 'bg-white text-[#111b21] dark:bg-[#202c33] dark:text-[#e9edef]',
+                                                    isBot && 'bg-[#e7f8e1] text-[#111b21] dark:bg-[#1d3b34] dark:text-[#e9edef]',
+                                                    isAgente && 'bg-[#d9fdd3] text-[#111b21] dark:bg-[#005c4b] dark:text-[#e9edef]',
+                                                    !mismoRemitente && (esSaliente ? 'rounded-tr-none' : 'rounded-tl-none')
+                                                )}
+                                            >
+                                                {/* Nombre del remitente (solo al abrir un grupo de mensajes) */}
+                                                {!mismoRemitente && (isBot || isAgente) && (
+                                                    <div className={cn(
+                                                        'flex items-center gap-1 text-xs font-semibold mb-0.5',
+                                                        isBot ? 'text-[#1f9d6b] dark:text-[#5fd1a3]' : 'text-[#06795f] dark:text-[#53bdeb]'
+                                                    )}>
+                                                        {isBot ? <Bot className="h-3 w-3" /> : <UserCheck className="h-3 w-3" />}
+                                                        {isBot ? 'Bot Asistente' : (msg.agente_nombre || 'Operador')}
+                                                    </div>
+                                                )}
+
+                                                {/* Foto, audio o documento adjunto si existe */}
+                                                {(msg.tipo === 'imagen' || msg.tipo === 'audio' || msg.tipo === 'documento') && msg.metadata?.media_url && (
+                                                    <MediaMensaje tipo={msg.tipo} mediaUrl={msg.metadata.media_url} nombreArchivo={msg.metadata?.doc_filename} />
+                                                )}
+
+                                                {/* Texto + hora flotando abajo a la derecha, como WhatsApp */}
+                                                <span>{texto}</span>
+                                                <span className="float-right ml-3 mt-2 -mb-0.5 inline-flex items-center gap-0.5 text-[11px] leading-none text-[#667781] dark:text-[#8696a0] select-none">
+                                                    {formatHora(msg.created_at)}
+                                                    {esSaliente && <TicksEstado estado={msg.estado_envio} temporal={msg.id.startsWith('temp-')} />}
+                                                </span>
+                                            </div>
+
+                                            {/* Adjuntar a la ficha: solo para archivos entrantes del paciente */}
+                                            {isPaciente && (msg.tipo === 'imagen' || msg.tipo === 'documento') && msg.metadata?.media_url && (
+                                                <div className="mt-1.5">
+                                                    {adjuntadosIds.has(msg.id) || (msg.metadata as any)?.adjuntado_ficha ? (
+                                                        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-500/15 border border-emerald-500/30 rounded-lg px-3 py-1.5">
+                                                            <CheckCircle2 className="h-4 w-4 shrink-0" />
+                                                            Guardado en la ficha
+                                                        </span>
+                                                    ) : (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => handleAdjuntarFicha(msg.id)}
+                                                            disabled={adjuntandoId === msg.id}
+                                                            className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary bg-white/90 dark:bg-[#202c33] hover:bg-white border border-primary/30 hover:border-primary/50 rounded-lg px-3 py-1.5 shadow-sm transition-colors disabled:opacity-50 cursor-pointer"
+                                                        >
+                                                            <Paperclip className="h-4 w-4 shrink-0" />
+                                                            {adjuntandoId === msg.id ? 'Adjuntando…' : 'Adjuntar a la ficha'}
+                                                        </button>
+                                                    )}
+                                                </div>
+                                            )}
+                                        </motion.div>
+                                    </div>
                                 )
                             })
                         )}
@@ -1291,16 +1437,16 @@ export function ChatInboxView({
                     </div>
 
                     {/* Barra de Respuestas Rápidas */}
-                    <div className="px-4 py-2 border-t border-border/60 bg-muted/20 flex items-center gap-2 overflow-x-auto scrollbar-none">
+                    <div className="px-3 py-1.5 bg-[#f0f2f5] dark:bg-[#202c33] flex items-center gap-2 overflow-x-auto scrollbar-none">
                         <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1 shrink-0">
                             <Zap className="h-3 w-3 text-amber-500" />
-                            Respuestas Rápidas:
+                            Rápidas
                         </span>
                         {RESPUESTAS_RAPIDAS.map((rr, idx) => (
                             <button
                                 key={idx}
                                 onClick={() => setTextoInput(rr.texto)}
-                                className="px-2.5 py-1 rounded-lg text-xs bg-card border border-border hover:bg-accent hover:border-primary/40 text-muted-foreground hover:text-foreground shrink-0 transition-all cursor-pointer"
+                                className="px-3 py-1 rounded-full text-xs bg-white dark:bg-[#2a3942] border border-black/5 dark:border-white/5 hover:bg-white/70 dark:hover:bg-[#32454f] text-[#54656f] dark:text-[#aebac1] shrink-0 transition-colors cursor-pointer"
                                 title={rr.texto}
                             >
                                 {rr.titulo}
@@ -1309,7 +1455,7 @@ export function ChatInboxView({
                     </div>
 
                     {/* Input y Botón de Envío */}
-                    <form onSubmit={handleEnviarMensaje} className="p-3 border-t border-border bg-card/60 flex items-end gap-2">
+                    <form onSubmit={handleEnviarMensaje} className="px-3 py-2.5 bg-[#f0f2f5] dark:bg-[#202c33] flex items-end gap-2">
                         <input
                             ref={fileInputRef}
                             type="file"
@@ -1368,10 +1514,10 @@ export function ChatInboxView({
                                     disabled={isUploading || isSending}
                                     title="Adjuntar foto o audio"
                                     className={cn(
-                                        'h-11 w-11 rounded-xl flex items-center justify-center border border-border bg-background text-muted-foreground transition-all shrink-0 cursor-pointer',
+                                        'h-11 w-11 rounded-full flex items-center justify-center text-[#54656f] dark:text-[#aebac1] transition-colors shrink-0 cursor-pointer',
                                         isUploading
                                             ? 'opacity-50 cursor-not-allowed'
-                                            : 'hover:bg-accent hover:text-foreground hover:border-primary/40'
+                                            : 'hover:bg-black/5 dark:hover:bg-white/10'
                                     )}
                                 >
                                     {isUploading ? (
@@ -1386,18 +1532,18 @@ export function ChatInboxView({
                                     disabled={isUploading || isSending}
                                     title="Grabar nota de voz"
                                     className={cn(
-                                        'h-11 w-11 rounded-xl flex items-center justify-center border border-border bg-background text-muted-foreground transition-all shrink-0 cursor-pointer',
+                                        'h-11 w-11 rounded-full flex items-center justify-center text-[#54656f] dark:text-[#aebac1] transition-colors shrink-0 cursor-pointer',
                                         isUploading || isSending
                                             ? 'opacity-50 cursor-not-allowed'
-                                            : 'hover:bg-accent hover:text-foreground hover:border-primary/40'
+                                            : 'hover:bg-black/5 dark:hover:bg-white/10'
                                     )}
                                 >
                                     <Mic className="h-4 w-4" />
                                 </button>
-                                <div className="flex-1 min-w-0 bg-background border border-border rounded-xl focus-within:ring-2 focus-within:ring-primary/40 focus-within:border-primary transition-all p-2">
+                                <div className="flex-1 min-w-0 bg-white dark:bg-[#2a3942] rounded-2xl px-3.5 py-2">
                                     <textarea
                                         ref={textareaRef}
-                                        rows={2}
+                                        rows={1}
                                         value={textoInput}
                                         onChange={e => setTextoInput(e.target.value)}
                                         onKeyDown={e => {
@@ -1406,12 +1552,12 @@ export function ChatInboxView({
                                                 handleEnviarMensaje()
                                             }
                                         }}
-                                        placeholder="Escribí un mensaje... (Presioná Enter para enviar, Shift+Enter para nueva línea)"
-                                        className="w-full text-xs md:text-sm bg-transparent border-0 focus:outline-none resize-none placeholder:text-muted-foreground/60 leading-relaxed"
+                                        placeholder="Escribí un mensaje"
+                                        className="w-full text-sm bg-transparent border-0 focus:outline-none resize-none max-h-32 placeholder:text-[#667781] dark:placeholder:text-[#8696a0] text-[#111b21] dark:text-[#e9edef] leading-snug"
                                     />
-                                    <div className="flex items-center justify-between gap-2 text-[11px] text-muted-foreground pt-1 border-t border-border/40">
-                                        <span className="flex items-center gap-1 font-mono min-w-0 truncate">
-                                            Firma: <strong>[{currentUsuario.nombre} {currentUsuario.apellido}]</strong>
+                                    <div className="flex items-center justify-between gap-2 text-[10px] text-[#667781] dark:text-[#8696a0] pt-0.5">
+                                        <span className="flex items-center gap-1 min-w-0 truncate">
+                                            Se envía como <strong>[{currentUsuario.nombre} {currentUsuario.apellido}]</strong>
                                         </span>
                                         <span className="hidden sm:inline text-[10px] shrink-0">Shift+Enter para salto de línea</span>
                                     </div>
@@ -1421,10 +1567,10 @@ export function ChatInboxView({
                                     type="submit"
                                     disabled={!textoInput.trim() || isSending}
                                     className={cn(
-                                        'h-11 w-11 rounded-xl flex items-center justify-center text-white transition-all shadow-md shrink-0 cursor-pointer',
+                                        'h-11 w-11 rounded-full flex items-center justify-center text-white transition-all shrink-0 cursor-pointer',
                                         textoInput.trim() && !isSending
-                                            ? 'bg-primary hover:scale-105 active:scale-95'
-                                            : 'bg-muted text-muted-foreground cursor-not-allowed opacity-50'
+                                            ? 'bg-[#00a884] hover:bg-[#029272] active:scale-95'
+                                            : 'bg-[#00a884]/40 cursor-not-allowed'
                                     )}
                                     title="Enviar mensaje (Enter)"
                                 >
