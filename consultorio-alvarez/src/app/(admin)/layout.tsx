@@ -20,6 +20,8 @@ import { generateTenantCssTheme } from '@/lib/theme'
 import { SessionResumeHandler } from '@/components/providers/SessionResumeHandler'
 import { BillingDueModalToast } from '@/components/billing/BillingDueModalToast'
 
+const MUELA_VISIBLE = false
+
 // El título de la pestaña debe ser el del consultorio del usuario logueado,
 // no el de la raíz: con varios consultorios en producción, un título fijo
 // muestra el nombre de otra clínica sobre el panel correcto.
@@ -135,7 +137,8 @@ export default async function AdminLayout({
                         <SessionResumeHandler themeColor={primaryStr} />
                         <ChatAtencionAlert tenantId={usuario.tenant_id} />
                         <TurnoWebAlert tenantId={usuario.tenant_id} />
-                        {tenantActual?.addon_muela && <MuelaAsistente />}
+                        {/* Muela (asistente de voz) oculto: la función todavía no está lista. Reactivar con MUELA_VISIBLE = true. */}
+                        {MUELA_VISIBLE && tenantActual?.addon_muela && <MuelaAsistente />}
                         {avisosVencimientoActivos && (
                             <BillingDueModalToast
                                 tenantId={usuario.tenant_id}

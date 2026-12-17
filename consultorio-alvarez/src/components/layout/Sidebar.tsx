@@ -18,6 +18,8 @@ import {
     CalendarCheck,
     ArrowUpRight,
     MessageSquareText,
+    PanelLeftClose,
+    PanelLeftOpen,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { logoutAction } from '@/lib/actions/auth'
@@ -186,6 +188,10 @@ export function Sidebar({ tenantId, userEmail, userRole, themeColor, logoConfig,
     const [isPending, startTransition] = useTransition()
     const [isOpen, setIsOpen] = useState(false)
     const [pendingChatsCount, setPendingChatsCount] = useState(0)
+    // Colapso del sidebar en desktop: arranca cerrado y se vuelve a cerrar en cada cambio de
+    // sección (salvo el Dashboard), para que cada pantalla use todo el ancho. Para navegar se abre a mano con el botón.
+    // El Dashboard (/admin) es la página de inicio: ahí el menú queda abierto.
+    const [colapsado, setColapsado] = useState(pathname !== '/admin')
 
     const isProfesional = userRole === 'profesional'
 
@@ -257,6 +263,7 @@ export function Sidebar({ tenantId, userEmail, userRole, themeColor, logoConfig,
         setMounted(true)
         setPendingPath(null)
         setIsOpen(false)
+        setColapsado(pathname !== '/admin')
     }, [pathname])
 
     function handleLogout() {
@@ -276,7 +283,16 @@ export function Sidebar({ tenantId, userEmail, userRole, themeColor, logoConfig,
     const SidebarContent = () => (
         <>
             {/* Logo */}
-            <div className="flex items-center justify-center px-4 py-2.5 border-b border-sidebar-border min-h-[3.75rem] shrink-0">
+            <div className="relative flex items-center justify-center px-4 py-2.5 border-b border-sidebar-border min-h-[3.75rem] shrink-0">
+                <button
+                    type="button"
+                    onClick={() => setColapsado(prev => !prev)}
+                    title="Ocultar menú"
+                    aria-label="Ocultar menú lateral"
+                    className="hidden lg:flex absolute right-2 top-2 h-7 w-7 items-center justify-center rounded-md text-sidebar-foreground/60 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground transition-colors cursor-pointer"
+                >
+                    <PanelLeftClose className="h-4 w-4" />
+                </button>
                 <TenantLogo
                     config={logoConfig}
                     colorPrimary={themeColor}
@@ -486,8 +502,31 @@ export function Sidebar({ tenantId, userEmail, userRole, themeColor, logoConfig,
             </div>
 
             {/* Desktop Sidebar */}
-            <aside id="desktop-sidebar" className="hidden lg:flex h-screen w-64 flex-col bg-sidebar border-r border-sidebar-border shrink-0 text-sidebar-foreground">
-                <SidebarContent />
+            <aside
+                id="desktop-sidebar"
+                className={cn(
+                    'hidden lg:flex relative h-screen flex-col bg-sidebar shrink-0 text-sidebar-foreground overflow-hidden border-r border-sidebar-border transition-[width] duration-200 ease-out',
+                    colapsado ? 'w-12' : 'w-64'
+                )}
+            >
+                {/* Ancho fijo adentro: al colapsar el contenido no se re-acomoda, solo se recorta. */}
+                <div
+                    aria-hidden={colapsado}
+                    className={cn('flex h-full w-64 shrink-0 flex-col', colapsado && 'invisible pointer-events-none')}
+                >
+                    <SidebarContent />
+                </div>
+                {colapsado && (
+                    <button
+                        type="button"
+                        onClick={() => setColapsado(false)}
+                        title="Mostrar menú"
+                        aria-label="Mostrar menú lateral"
+                        className="absolute left-1.5 top-3 flex h-9 w-9 items-center justify-center rounded-lg text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground transition-colors cursor-pointer"
+                    >
+                        <PanelLeftOpen className="h-4 w-4" />
+                    </button>
+                )}
             </aside>
         </>
     )
