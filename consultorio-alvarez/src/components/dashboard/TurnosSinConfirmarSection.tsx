@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useTransition, useEffect } from 'react'
+import { useState, useTransition, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import { format } from 'date-fns'
 import { es } from 'date-fns/locale'
@@ -14,6 +14,7 @@ import { enviarRecordatorioManual } from '@/lib/actions/turnos'
 import { cn, normalizarTelefonoArgentino } from '@/lib/utils'
 import { createClient } from '@/lib/supabase/client'
 import type { EstadoTurno } from '@/types'
+import { FichaPacienteModal } from '@/components/pacientes/FichaPacienteModal'
 
 interface Recordatorio {
     id: string
@@ -145,6 +146,15 @@ export function TurnosSinConfirmarSection({ initialTurnos }: TurnosSinConfirmarS
     const [loadingMap, setLoadingMap] = useState<Record<string, boolean>>({})
     const [localSentMap, setLocalSentMap] = useState<Record<string, { timestamp: string; status: string; errorDetalle?: string }>>({})
     const [showAllMobile, setShowAllMobile] = useState(false)
+    // Paciente cuya ficha completa se muestra en el modal (null = cerrado).
+    const [fichaPacienteId, setFichaPacienteId] = useState<string | null>(null)
+    const cerrarFicha = useCallback(() => setFichaPacienteId(null), [])
+    // Abre la ficha al clickear la tarjeta, salvo que el click sea sobre un botón o link interno.
+    const abrirFicha = (e: React.MouseEvent, pacienteId?: string | null) => {
+        if (!pacienteId) return
+        if ((e.target as HTMLElement).closest('button, a, [role="button"]')) return
+        setFichaPacienteId(pacienteId)
+    }
     // Días colapsados (clave de día -> true = oculto). Por defecto TODOS colapsados:
     // el usuario abre el día que quiere ver, sin tener que cerrar el resto.
     const [diasColapsados, setDiasColapsados] = useState<Record<string, boolean>>(() =>
@@ -389,7 +399,7 @@ export function TurnosSinConfirmarSection({ initialTurnos }: TurnosSinConfirmarS
                                             <motion.div
                                                 key={turno.id}
                                                 className={cn(
-                                                    "grid grid-cols-[1.5fr_1.3fr_1.2fr_1.2fr_1.1fr_1fr_auto] items-center px-4 py-3.5 rounded-2xl border relative will-change-transform transform-gpu shadow-sm",
+                                                    "grid grid-cols-[1.5fr_1.3fr_1.2fr_1.2fr_1.1fr_1fr_auto] items-center px-4 py-3.5 rounded-2xl border relative cursor-pointer will-change-transform transform-gpu shadow-sm",
                                                     isCancelled
                                                         ? "bg-red-500/15 dark:bg-red-950/50 hover:bg-red-500/20 border-red-500/40 border-l-[6px] border-l-red-600 animate-card-pulse-red"
                                                         : isPendingStatus
@@ -402,6 +412,7 @@ export function TurnosSinConfirmarSection({ initialTurnos }: TurnosSinConfirmarS
                                                 animate={{ opacity: 1, y: 0 }}
                                                 exit={{ opacity: 0, y: -4 }}
                                                 transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1], delay: Math.min(posEnDia, 10) * 0.045 }}
+                                                onClick={(e) => abrirFicha(e, turno.paciente?.id)}
                                             >
                                                 {/* Fecha y Hora */}
                                                 <div className="flex flex-col gap-1 pr-2">
@@ -640,7 +651,7 @@ export function TurnosSinConfirmarSection({ initialTurnos }: TurnosSinConfirmarS
                                         <motion.div
                                             key={turno.id}
                                             className={cn(
-                                                "glass rounded-xl sm:rounded-2xl p-2.5 sm:p-4 border space-y-2 relative will-change-transform transform-gpu shadow-sm",
+                                                "glass rounded-xl sm:rounded-2xl p-2.5 sm:p-4 border space-y-2 relative cursor-pointer will-change-transform transform-gpu shadow-sm",
                                                 isCancelled
                                                     ? "bg-red-500/20 dark:bg-red-950/50 border-red-500/50 border-l-[5px] border-l-red-600 animate-card-pulse-red"
                                                     : isPendingStatus
@@ -653,6 +664,7 @@ export function TurnosSinConfirmarSection({ initialTurnos }: TurnosSinConfirmarS
                                             animate={{ opacity: 1, y: 0 }}
                                             exit={{ opacity: 0, y: -4 }}
                                             transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1], delay: Math.min(posEnDia, 10) * 0.045 }}
+                                            onClick={(e) => abrirFicha(e, turno.paciente?.id)}
                                         >
                                             {/* Header: Date, Cancelled/Urgent tag, and status badges */}
                                             <div className="flex items-start justify-between gap-2">
@@ -838,6 +850,7 @@ export function TurnosSinConfirmarSection({ initialTurnos }: TurnosSinConfirmarS
                     </>
                 )}
             </div>
+            <FichaPacienteModal pacienteId={fichaPacienteId} onClose={cerrarFicha} />
         </TooltipProvider>
     )
 }
