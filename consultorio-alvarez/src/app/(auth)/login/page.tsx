@@ -25,11 +25,13 @@ export async function generateMetadata(props: {
         title,
         description: 'Acceso a la plataforma de gestión odontológica Dental-IA',
         icons: {
-            icon: [
-                { url: '/favicon.ico', sizes: 'any' },
-                { url: '/icon.png', type: 'image/png' },
-            ],
-            apple: '/apple-icon.png',
+            icon: tenant?.logo_url
+                ? [{ url: tenant.logo_url }]
+                : [
+                    { url: '/favicon.ico', sizes: 'any' },
+                    { url: '/icon.png', type: 'image/png' },
+                ],
+            apple: tenant?.logo_url || '/apple-icon.png',
         },
     }
 }
