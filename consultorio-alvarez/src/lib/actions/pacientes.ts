@@ -81,7 +81,10 @@ export async function crearPaciente(formData: {
                 .insert({
                     tenant_id: tenantId,
                     nombre: customName,
-                    activo: true
+                    // Se crea desde la ficha de un paciente, no desde Configuración: es
+                    // la cobertura del paciente, no una obra social que el consultorio
+                    // atienda. Inactiva para que no aparezca en la reserva online.
+                    activo: false
                 })
                 .select('id')
                 .single()
@@ -293,7 +296,10 @@ export async function actualizarPaciente(id: string, formData: {
                 .insert({
                     tenant_id: tenantId,
                     nombre: customName,
-                    activo: true
+                    // Se crea desde la ficha de un paciente, no desde Configuración: es
+                    // la cobertura del paciente, no una obra social que el consultorio
+                    // atienda. Inactiva para que no aparezca en la reserva online.
+                    activo: false
                 })
                 .select('id')
                 .single()
