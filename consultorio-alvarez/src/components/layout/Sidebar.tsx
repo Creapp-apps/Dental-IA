@@ -506,7 +506,7 @@ export function Sidebar({ tenantId, userEmail, userRole, themeColor, logoConfig,
                 id="desktop-sidebar"
                 className={cn(
                     'hidden lg:flex relative h-screen flex-col bg-sidebar shrink-0 text-sidebar-foreground overflow-hidden border-r border-sidebar-border transition-[width] duration-200 ease-out',
-                    colapsado ? 'w-12' : 'w-64'
+                    colapsado ? 'w-14' : 'w-64'
                 )}
             >
                 {/* Ancho fijo adentro: al colapsar el contenido no se re-acomoda, solo se recorta. */}
@@ -516,16 +516,102 @@ export function Sidebar({ tenantId, userEmail, userRole, themeColor, logoConfig,
                 >
                     <SidebarContent />
                 </div>
+                {/* Riel compacto: solo íconos, para navegar sin desplegar el menú. */}
                 {colapsado && (
-                    <button
-                        type="button"
-                        onClick={() => setColapsado(false)}
-                        title="Mostrar menú"
-                        aria-label="Mostrar menú lateral"
-                        className="absolute left-1.5 top-3 flex h-9 w-9 items-center justify-center rounded-lg text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground transition-colors cursor-pointer"
-                    >
-                        <PanelLeftOpen className="h-4 w-4" />
-                    </button>
+                    <div className="absolute inset-0 flex w-14 flex-col items-center gap-1 py-3">
+                        <button
+                            type="button"
+                            onClick={() => setColapsado(false)}
+                            title="Mostrar menú"
+                            aria-label="Mostrar menú lateral"
+                            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground transition-colors cursor-pointer"
+                        >
+                            <PanelLeftOpen className="h-4 w-4" />
+                        </button>
+
+                        <Link
+                            href="/agenda?nuevo=true"
+                            prefetch={true}
+                            onClick={handleNuevoTurnoClick}
+                            title="Nuevo Turno"
+                            aria-label="Nuevo Turno"
+                            className="mt-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-white shadow-md hover:shadow-lg transition-all active:scale-[0.97] cursor-pointer"
+                            style={{ backgroundColor: themeColor || 'var(--sidebar-primary)' }}
+                        >
+                            <Plus className="h-4 w-4" />
+                        </Link>
+
+                        <nav className="mt-2 flex flex-1 flex-col items-center gap-1 overflow-y-auto overflow-x-hidden">
+                            {[...itemsPrincipales, ...(isProfesional ? [] : navItems.slice(4))].map((item) => {
+                                const isActuallyActive = pathname === item.href || pathname.startsWith(item.href + '/')
+                                const isOptimisticActive = pendingPath === item.href
+                                const isActive = isActuallyActive || isOptimisticActive
+                                const isWaiting = isOptimisticActive && !isActuallyActive
+                                const showChatsBadge = item.href === '/mensajes' && pendingChatsCount > 0
+                                const showBilling = item.href === '/mis-pagos' && showBillingAlert
+
+                                return (
+                                    <Link
+                                        key={item.href}
+                                        href={item.href}
+                                        prefetch={true}
+                                        title={item.label}
+                                        aria-label={item.label}
+                                        onClick={() => {
+                                            if (!isActuallyActive) setPendingPath(item.href)
+                                        }}
+                                        className={cn(
+                                            'relative flex h-10 w-10 shrink-0 items-center justify-center rounded-lg transition-all',
+                                            isActive
+                                                ? 'text-white shadow-sm'
+                                                : 'text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground',
+                                            isWaiting && 'opacity-80 animate-pulse'
+                                        )}
+                                        style={isActive ? { backgroundColor: themeColor || 'var(--sidebar-primary)' } : undefined}
+                                    >
+                                        <item.icon className="h-[18px] w-[18px]" />
+                                        {showChatsBadge && (
+                                            <span className="absolute -right-0.5 -top-0.5 inline-flex min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[9px] font-extrabold leading-4 text-white animate-pulse">
+                                                {pendingChatsCount > 9 ? '9+' : pendingChatsCount}
+                                            </span>
+                                        )}
+                                        {showBilling && (
+                                            <span className="absolute -right-0.5 -top-0.5 text-[10px] leading-none select-none" title="Abono próximo a vencer">⚠️</span>
+                                        )}
+                                    </Link>
+                                )
+                            })}
+                        </nav>
+
+                        <div className="flex flex-col items-center gap-1 border-t border-sidebar-border pt-2">
+                            <NotificationBell themeColor={themeColor} compact />
+                            <button
+                                type="button"
+                                onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+                                title="Cambiar tema"
+                                aria-label="Cambiar tema"
+                                className="flex h-9 w-9 items-center justify-center rounded-lg text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground transition-colors cursor-pointer"
+                            >
+                                {!mounted ? (
+                                    <div className="h-3.5 w-3.5 rounded-full bg-sidebar-foreground/20 animate-pulse" />
+                                ) : theme === 'dark' ? (
+                                    <Sun className="h-4 w-4 text-amber-500" />
+                                ) : (
+                                    <Moon className="h-4 w-4 text-indigo-400" />
+                                )}
+                            </button>
+                            <button
+                                type="button"
+                                onClick={handleLogout}
+                                disabled={isPending}
+                                title="Cerrar sesión"
+                                aria-label="Cerrar sesión"
+                                className="flex h-9 w-9 items-center justify-center rounded-lg text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer disabled:opacity-50"
+                            >
+                                <LogOut className="h-4 w-4" />
+                            </button>
+                        </div>
+                    </div>
                 )}
             </aside>
         </>

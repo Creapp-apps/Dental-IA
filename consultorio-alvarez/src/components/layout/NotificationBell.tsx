@@ -8,7 +8,7 @@ import { formatDistanceToNow } from 'date-fns'
 import { es } from 'date-fns/locale'
 import { useRouter } from 'next/navigation'
 
-export function NotificationBell({ themeColor }: { themeColor?: string }) {
+export function NotificationBell({ themeColor, compact = false }: { themeColor?: string; compact?: boolean }) {
     const { notifications, unreadCount, markAsRead, markAllAsRead } = useNotifications()
     const router = useRouter()
 
@@ -26,7 +26,13 @@ export function NotificationBell({ themeColor }: { themeColor?: string }) {
                 )}
             </PopoverTrigger>
 
-            <PopoverContent align="end" className="w-[340px] p-0 shadow-lg border-sidebar-border/30 bg-background/80 backdrop-blur-2xl rounded-xl overflow-hidden mt-1 mr-2 z-[999]">
+            <PopoverContent
+                // En el riel compacto (borde izquierdo) el popover abre hacia la derecha, no hacia abajo.
+                side={compact ? 'right' : 'bottom'}
+                align={compact ? 'end' : 'end'}
+                sideOffset={compact ? 12 : 4}
+                className={cn("w-[340px] p-0 shadow-lg border-sidebar-border/30 bg-background/80 backdrop-blur-2xl rounded-xl overflow-hidden z-[999]", compact ? "" : "mt-1 mr-2")}
+            >
                 <div className="flex items-center justify-between px-4 py-3 border-b border-sidebar-border/30 bg-secondary/30">
                     <h3 className="font-semibold text-sm">Notificaciones</h3>
                     {unreadCount > 0 && (
