@@ -4,6 +4,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import type { Notificacion } from '@/types'
+import { useNotifications } from '@/components/providers/NotificationProvider'
+import { filtrarTurnosWebPendientes } from '@/lib/mensajes/turnos-web-pendientes'
 import { cn } from '@/lib/utils'
 
 /**
@@ -18,8 +20,9 @@ import { cn } from '@/lib/utils'
  *    que AgendaView ya lee). Minimizar/cerrar no descarta: colapsa a un modal
  *    reducido pendiente abajo a la derecha, para que no se vaya de la vista.
  *
- * Solo reacciona a inserts en vivo (igual que los toasts del NotificationProvider):
- * no reprocesa turnos viejos al entrar al panel.
+ * Al entrar al panel carga además las reservas web sin leer (turnos de hoy en
+ * adelante, no cancelados), para las que llegaron con el panel cerrado. "Leída"
+ * es `notificaciones.leida`: vale para todo el consultorio.
  */
 type TurnoAlerta = {
     id: string // id de la notificación
@@ -28,13 +31,23 @@ type TurnoAlerta = {
     mensaje: string
 }
 
+const aAlerta = (n: Notificacion): TurnoAlerta => ({
+    id: n.id,
+    turnoId: n.referencia_id,
+    titulo: n.titulo,
+    mensaje: n.mensaje,
+})
+
 const limpiar = (texto: string) => texto.replace(/\*\*/g, '').trim()
 
 export function TurnoWebAlert({ tenantId }: { tenantId?: string }) {
     const router = useRouter()
-    const [cola, setCola] = useState<TurnoAlerta[]>([])
+    const { notifications, markAsRead } = useNotifications()
+    const [pendientes, setCola] = useState<TurnoAlerta[]>([])
     const [minimizado, setMinimizado] = useState(false)
 
+    // Lo leído desde la campana o el Centro de Alertas sale también de acá.
+    const cola = pendientes.filter((t) => !notifications.some((n) => n.id === t.id && n.leida))
     const activa = cola[0] ?? null
     const restantes = cola.length - 1
     const visible = cola.length > 0
@@ -113,7 +126,7 @@ export function TurnoWebAlert({ tenantId }: { tenantId?: string }) {
                     setCola((prev) => {
                         if (prev.some((t) => t.id === n.id)) return prev
                         return [
-                            { id: n.id, turnoId: n.referencia_id, titulo: n.titulo, mensaje: n.mensaje },
+                            aAlerta(n),
                             ...prev,
                         ]
                     })
@@ -127,33 +140,64 @@ export function TurnoWebAlert({ tenantId }: { tenantId?: string }) {
         }
     }, [tenantId, sonar])
 
-    // ---------- Acciones ----------
-    const marcarLeida = useCallback(
-        (notifId: string) => {
+    // ---------- Al abrir el panel: reservas web que quedaron sin ver ----------
+    useEffect(() => {
+        if (!tenantId) return
+        let vigente = true
+        const cargar = async () => {
             const supabase = createClient()
-            let query = supabase.from('notificaciones').update({ leida: true }).eq('id', notifId)
-            if (tenantId) query = query.eq('tenant_id', tenantId)
-            void query
-        },
-        [tenantId],
-    )
+            const { data: notifs, error } = await supabase
+                .from('notificaciones')
+                .select('*')
+                .eq('tenant_id', tenantId)
+                .eq('tipo', 'turno_nuevo')
+                .eq('motivo', 'reserva_web')
+                .eq('leida', false)
+                .order('created_at', { ascending: false })
+                .limit(50)
+            if (error) return console.error('[TurnoWebAlert] notificaciones:', error.message)
+            const ids = (notifs ?? []).map((n) => n.referencia_id).filter(Boolean)
+            if (ids.length === 0) return
 
+            const { data: turnos, error: errorTurnos } = await supabase
+                .from('turnos')
+                .select('id, fecha_inicio, estado')
+                .eq('tenant_id', tenantId)
+                .in('id', ids)
+            if (errorTurnos) return console.error('[TurnoWebAlert] turnos:', errorTurnos.message)
+            if (!vigente) return
+
+            const hoy = new Date()
+            hoy.setHours(0, 0, 0, 0)
+            const viejas = filtrarTurnosWebPendientes(notifs as Notificacion[], turnos ?? [], hoy)
+            setCola((prev) => [
+                ...prev,
+                ...viejas.filter((n) => !prev.some((t) => t.id === n.id)).map(aAlerta),
+            ])
+        }
+        void cargar()
+        return () => {
+            vigente = false
+        }
+    }, [tenantId])
+
+    // ---------- Acciones ----------
     const verTurno = useCallback(
         (t: TurnoAlerta) => {
-            marcarLeida(t.id)
+            markAsRead(t.id)
             setCola((prev) => prev.filter((x) => x.id !== t.id))
             setMinimizado(true)
             router.push(t.turnoId ? `/agenda?turno=${t.turnoId}` : '/agenda')
         },
-        [marcarLeida, router],
+        [markAsRead, router],
     )
 
     const descartar = useCallback(
         (t: TurnoAlerta) => {
-            marcarLeida(t.id)
+            markAsRead(t.id)
             setCola((prev) => prev.filter((x) => x.id !== t.id))
         },
-        [marcarLeida],
+        [markAsRead],
     )
 
     // Cerrar/minimizar NO descarta: colapsa al pill pendiente.
@@ -217,7 +261,7 @@ export function TurnoWebAlert({ tenantId }: { tenantId?: string }) {
                             Nuevo turno desde la web
                         </div>
                         <div className="mt-0.5 text-[0.76rem] font-medium opacity-90">
-                            Un paciente acaba de reservar online
+                            Reserva online pendiente de revisar
                         </div>
                     </div>
                     {cola.length > 1 && (
